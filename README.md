@@ -7,3 +7,6 @@ Currently passes the following of [Blargg's test roms](https://github.com/retrio
 ----
 
 Uses Zig 0.16.
+
+The repo is currently licenced under AGPLv3, but I'll change the licence once
+the library is close enough to complete. 

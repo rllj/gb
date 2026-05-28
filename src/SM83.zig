@@ -75,7 +75,7 @@ pub const Interrupts = struct {
     pub const joypad = 0o344;
 };
 
-const Registers = struct {
+pub const Registers = struct {
     const Flags = packed struct {
         unused: u4 = 0,
         c: bool,

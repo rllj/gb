@@ -14,19 +14,18 @@ pub const Cartridge = union(enum) {
     pub fn init(game: []const u8, allocator: Allocator) !Cartridge {
         const header: *const Header = @ptrCast(@alignCast(game[0x100..0x150]));
 
-        std.debug.print("{f}\n", .{header});
-
         const num_ram_banks: u5 = switch (header.ram_size) {
             0, 1 => 0,
             2 => 1,
             3 => 4,
             4 => 16,
             5 => 8,
-            else => unreachable,
+            else => return error.InvalidRamBankNumber,
         };
-        const ram_size_bytes = RAM_BANK_SIZE * @as(u21, num_ram_banks);
+        const ram_size_bytes = RAM_BANK_SIZE * @as(u26, num_ram_banks);
 
         const cart_mem = try allocator.alloc(u8, game.len + ram_size_bytes);
+        errdefer allocator.free(cart_mem);
         @memcpy(cart_mem[0..game.len], game);
 
         assert(header.cart_type != .ROM_ONLY or cart_mem.len == 0x8000);
@@ -37,7 +36,7 @@ pub const Cartridge = union(enum) {
                 .num_rom_banks = @as(u9, 2) << @truncate(header.rom_size),
                 .num_ram_banks = num_ram_banks,
             } },
-            else => unreachable,
+            else => return error.InvalidCartridgeType,
         };
     }
 
@@ -83,9 +82,9 @@ pub const MBC1 = struct {
     bank_upper_mode: u1 = 0,
 
     pub fn read(self: *MBC1, addr: u16) u8 {
-        const rom_size_bytes = ROM_BANK_SIZE * @as(u21, self.num_rom_banks);
-        const ram_size_bytes = RAM_BANK_SIZE * @as(u21, self.num_ram_banks);
-        const ram_start = @as(u21, self.num_rom_banks) * ROM_BANK_SIZE;
+        const rom_size_bytes = ROM_BANK_SIZE * @as(u26, self.num_rom_banks);
+        const ram_size_bytes = RAM_BANK_SIZE * @as(u26, self.num_ram_banks);
+        const ram_start = @as(u26, self.num_rom_banks) * ROM_BANK_SIZE;
         return switch (addr) {
             0x0000...0x3FFF => self.cart_mem[self.rom_addr_bank0(addr) % rom_size_bytes],
             0x4000...0x7FFF => self.cart_mem[self.rom_addr(addr) % rom_size_bytes],
@@ -98,8 +97,8 @@ pub const MBC1 = struct {
     }
 
     pub fn write(self: *MBC1, addr: u16, data: u8) void {
-        const ram_size_bytes = RAM_BANK_SIZE * @as(u21, self.num_ram_banks);
-        const ram_start = @as(u21, self.num_rom_banks) * ROM_BANK_SIZE;
+        const ram_size_bytes = RAM_BANK_SIZE * @as(u26, self.num_ram_banks);
+        const ram_start = @as(u26, self.num_rom_banks) * ROM_BANK_SIZE;
         switch (addr) {
             0x0000...0x1FFF => self.ram_enable = (data & 0xF) == 0xA and self.num_ram_banks > 0,
             0x2000...0x3FFF => {
@@ -157,6 +156,7 @@ const Header = extern struct {
     const Destination = enum(u8) {
         japan = 0,
         overseas = 1,
+        _,
     };
 
     const CartType = enum(u8) {
@@ -188,7 +188,50 @@ const Header = extern struct {
         BANDAI_TAMA5 = 0xFD,
         HuC3 = 0xFE,
         @"HuC1+RAM+BATTERY" = 0xFF,
+        _,
     };
+
+    pub fn destination_name(destination: u8) []const u8 {
+        return switch (destination) {
+            0 => "Japan",
+            1 => "Overseas",
+            else => "(unknown)",
+        };
+    }
+
+    pub fn cart_type_name(cart_type: u8) []const u8 {
+        return switch (cart_type) {
+            0x00 => "ROM ONLY",
+            0x01 => "MBC1",
+            0x02 => "MBC1+RAM",
+            0x03 => "MBC1+RAM+BATTERY",
+            0x05 => "MBC2",
+            0x06 => "MBC2+BATTERY",
+            0x08 => "ROM+RAM 11",
+            0x09 => "ROM+RAM+BATTERY 11",
+            0x0B => "MMM01",
+            0x0C => "MMM01+RAM",
+            0x0D => "MMM01+RAM+BATTERY",
+            0x0F => "MBC3+TIMER+BATTERY",
+            0x10 => "MBC3+TIMER+RAM+BATTERY 12",
+            0x11 => "MBC3",
+            0x12 => "MBC3+RAM 12",
+            0x13 => "MBC3+RAM+BATTERY 12",
+            0x19 => "MBC5",
+            0x1A => "MBC5+RAM",
+            0x1B => "MBC5+RAM+BATTERY",
+            0x1C => "MBC5+RUMBLE",
+            0x1D => "MBC5+RUMBLE+RAM",
+            0x1E => "MBC5+RUMBLE+RAM+BATTERY",
+            0x20 => "MBC6",
+            0x22 => "MBC7+SENSOR+RUMBLE+RAM+BATTERY",
+            0xFC => "POCKET CAMERA",
+            0xFD => "BANDAI TAMA5",
+            0xFE => "HuC3",
+            0xFF => "HuC1+RAM+BATTERY",
+            else => "(unknown)",
+        };
+    }
 
     fn old_licencee_name(old_licencee: u8) []const u8 {
         return switch (old_licencee) {
@@ -435,10 +478,10 @@ const Header = extern struct {
             self.title[0 .. std.mem.indexOfScalar(u8, &self.title, 0) orelse 16],
             new_licencee_name(self.new_licensee),
             self.sgb,
-            @tagName(self.cart_type),
+            cart_type_name(@intFromEnum(self.cart_type)),
             self.rom_size,
             self.ram_size,
-            @tagName(self.destination),
+            destination_name(@intFromEnum(self.destination)),
             old_licencee_name(self.old_licensee),
             self.rom_version,
             self.header_checksum,

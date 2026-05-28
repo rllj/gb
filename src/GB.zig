@@ -4,10 +4,10 @@ const assert = std.debug.assert;
 
 const bootrom = @import("bootrom.zig").bytes;
 const PPU = @import("PPU.zig");
-const SM83 = @import("SM83.zig");
 const Pins = SM83.Pins;
 const Timer = @import("timer.zig").Timer;
 
+pub const SM83 = @import("SM83.zig");
 pub const Cartridge = @import("cartridge.zig").Cartridge;
 
 const logger = @import("std").log.scoped(.gameboy);
@@ -274,7 +274,6 @@ fn read_io(self: *GB, bus: Pins) Pins {
         PPU.SCX => bus.set(.{ .dbus = self.ppu.scx }),
         PPU.LY => bus.set(.{ .dbus = self.ppu.ly }),
         PPU.LYC => bus.set(.{ .dbus = self.ppu.lyc }),
-        PPU.DMA => @panic("Read from DMA (this might be possible, I just haven't figured out what happens yet)"),
         PPU.BGP => bus.set(.{ .dbus = @as(u8, @bitCast(self.ppu.bgp)) }),
         PPU.OBP0 => bus.set(.{ .dbus = @as(u8, @bitCast(self.ppu.obp0)) }),
         PPU.OBP1 => bus.set(.{ .dbus = @as(u8, @bitCast(self.ppu.obp1)) }),

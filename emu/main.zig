@@ -74,8 +74,8 @@ pub fn main(init: std.process.Init) !void {
                         switch (keyboard.key.?) {
                             .x => gb.buttons.a = true,
                             .z => gb.buttons.b = true,
-                            .enter => gb.buttons.select = true,
-                            .right_shift => gb.buttons.start = true,
+                            .return_key => gb.buttons.start = true,
+                            .right_shift => gb.buttons.select = true,
 
                             .up => gb.buttons.up = true,
                             .left => gb.buttons.left = true,
@@ -86,15 +86,15 @@ pub fn main(init: std.process.Init) !void {
                     },
                     .key_up => |keyboard| {
                         switch (keyboard.key.?) {
-                            .k => gb.buttons.a = false,
-                            .l => gb.buttons.b = false,
-                            .h => gb.buttons.select = false,
-                            .j => gb.buttons.start = false,
+                            .x => gb.buttons.a = false,
+                            .z => gb.buttons.b = false,
+                            .return_key => gb.buttons.start = false,
+                            .right_shift => gb.buttons.select = false,
 
-                            .w => gb.buttons.up = false,
-                            .a => gb.buttons.left = false,
-                            .s => gb.buttons.down = false,
-                            .d => gb.buttons.right = false,
+                            .up => gb.buttons.up = false,
+                            .left => gb.buttons.left = false,
+                            .down => gb.buttons.down = false,
+                            .right => gb.buttons.right = false,
                             else => {},
                         }
                     },

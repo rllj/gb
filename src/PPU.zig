@@ -1,4 +1,5 @@
 const std = @import("std");
+const mem = std.mem;
 const assert = std.debug.assert;
 
 const common = @import("common.zig");
@@ -36,7 +37,7 @@ pub const LCD_WIDTH = 160;
 
 // Externally adressable registers
 lcdc: LCDControl = .{},
-stat: Status = @bitCast(@as(u8, 0)),
+stat: Status = .{},
 scy: u8 = 0,
 scx: u8 = 0,
 ly: u8 = 0,
@@ -84,7 +85,7 @@ pub fn Fifo(T: type) type {
     return struct {
         const Self = @This();
 
-        pixel_row: T = std.mem.zeroes(T),
+        pixel_row: T = mem.zeroes(T),
         len: u8 = 0,
 
         pub fn try_enqueue_row(self: *Self, row: T) bool {
@@ -103,7 +104,7 @@ pub fn Fifo(T: type) type {
         pub fn dequeue(self: *Self) @typeInfo(T).array.child {
             const pixel = self.pixel_row[7];
             @memmove(self.pixel_row[1..], self.pixel_row[0..7]);
-            self.pixel_row[0] = std.mem.zeroes(@typeInfo(T).array.child);
+            self.pixel_row[0] = mem.zeroes(@typeInfo(T).array.child);
             self.len -|= 1;
             return pixel;
         }
@@ -185,12 +186,12 @@ const LCDControl = packed struct(u8) {
 
 const Status = packed struct(u8) {
     mode: Mode = .oam_scan,
-    ly_lyc_eq: bool,
-    mode_0_stat_int: bool,
-    mode_1_stat_int: bool,
-    mode_2_stat_int: bool,
-    lyc_stat_int: bool,
-    unused: u1,
+    ly_lyc_eq: bool = false,
+    mode_0_stat_int: bool = false,
+    mode_1_stat_int: bool = false,
+    mode_2_stat_int: bool = false,
+    lyc_stat_int: bool = false,
+    unused: u1 = 1,
 };
 
 const Mode = enum(u2) {
@@ -232,6 +233,13 @@ const Colour = enum(u2) {
     }
 };
 
+pub fn init(oam: []u8, vram: []u8) PPU {
+    return .{
+        .oam = oam,
+        .vram = vram,
+    };
+}
+
 /// To be called at 4.194304 MHz.
 pub fn dot(self: *PPU, bus: *Pins) void {
     if (self.lcdc.lcd_enable == 0) return;
@@ -248,32 +256,51 @@ pub fn dot(self: *PPU, bus: *Pins) void {
 
             self.dots_per_frame += 1;
             if (self.dots_per_frame == 80) {
+                var visible_sprites_indices: BoundedArray(u8, 10) = .{};
                 var i: u8 = 0;
                 while (i < 160) : (i += 4) {
                     const y_pos = self.oam[i];
                     const x_pos = self.oam[i + 1];
-                    const tile_idx = self.oam[i + 2];
-                    const flags: ObjectAttributes.Flags = @bitCast(self.oam[i + 3]);
+                    const tile_id = self.oam[i + 2];
+                    const flags = self.oam[i + 3];
+
                     if (y_pos != 0 and self.ly + 16 >= y_pos and
                         self.ly + 16 < y_pos + sprite_height and
                         self.visible_sprites.len < 10 and x_pos != 0)
                     {
+                        visible_sprites_indices.push(@truncate(i));
                         self.visible_sprites.push(.{
-                            .x_pos = x_pos,
                             .y_pos = y_pos,
-                            .tile_idx = tile_idx,
-                            .flags = flags,
+                            .x_pos = x_pos,
+                            .tile_idx = tile_id,
+                            .flags = @bitCast(flags),
                         });
                     }
                 }
-                // TODO sorting network
-                const sort_func = struct {
-                    pub fn cmp(_: void, lhs_oa: ObjectAttributes, rhs_oa: ObjectAttributes) bool {
-                        return lhs_oa.x_pos < rhs_oa.x_pos;
+                const Context = struct {
+                    indices: []u8,
+                    sprites: []ObjectAttributes,
+
+                    // We want build a correctly ordered stack of object
+                    // attributes, which requires us sort sort in reverse.
+                    pub fn lessThan(ctx: @This(), lhs: usize, rhs: usize) bool {
+                        const lhs_oa_idx = ctx.indices[lhs];
+                        const rhs_oa_idx = ctx.indices[rhs];
+                        const lhs_oa = ctx.sprites[lhs];
+                        const rhs_oa = ctx.sprites[rhs];
+                        if (lhs_oa.x_pos > rhs_oa.x_pos) return true;
+                        if (lhs_oa.x_pos == rhs_oa.x_pos) return lhs_oa_idx >= rhs_oa_idx;
+                        return false;
                     }
-                }.cmp;
-                std.sort.insertion(ObjectAttributes, self.visible_sprites.slice(), {}, sort_func);
-                std.mem.reverse(ObjectAttributes, self.visible_sprites.slice());
+                    pub fn swap(ctx: @This(), a: usize, b: usize) void {
+                        mem.swap(u8, &ctx.indices[a], &ctx.indices[b]);
+                        mem.swap(ObjectAttributes, &ctx.sprites[a], &ctx.sprites[b]);
+                    }
+                };
+                std.sort.insertionContext(0, self.visible_sprites.len, Context{
+                    .indices = visible_sprites_indices.slice(),
+                    .sprites = self.visible_sprites.slice(),
+                });
                 self.pixels_to_discard = @truncate(self.scx);
                 self.stat.mode = .draw;
             }
@@ -288,17 +315,20 @@ pub fn dot(self: *PPU, bus: *Pins) void {
             }
 
             if (!self.is_fetching_obj) {
-                if (switch (self.layer) {
+                const sprite = self.visible_sprites.last();
+                if (sprite != null and sprite.?.x_pos == self.lx) {
+                    self.is_fetching_obj = true;
+                } else if (switch (self.layer) {
                     .background => self.dot_bg(),
                     .window => self.dot_window(),
                 }) |bg_window_pixel| {
-                    const obj_pixel = self.obj_fifo.dequeue();
-                    self.put_pixel(self.merge_pixels(bg_window_pixel, obj_pixel), self.lx);
+                    const obj_pixel = if (self.obj_fifo.len > 0)
+                        self.obj_fifo.dequeue()
+                    else
+                        SpritePixel{};
+                    self.put_pixel(self.merge_pixels(bg_window_pixel, obj_pixel));
                     self.lx += 1;
                 }
-                if (self.visible_sprites.last()) |sprite| if (sprite.x_pos == self.lx) {
-                    self.is_fetching_obj = true;
-                };
             } else {
                 self.dot_sprite();
             }
@@ -566,9 +596,9 @@ fn signed_tile_index(base_addr: u16, offset: u8) u16 {
     return @bitCast(base_addr_signed +% signed_offset * 16);
 }
 
-fn put_pixel(self: *PPU, colour: Colour, x_coord: u8) void {
-    if (x_coord >= 8) {
-        const x = x_coord - 8;
+fn put_pixel(self: *PPU, colour: Colour) void {
+    if (self.lx >= 8) {
+        const x = self.lx - 8;
         if (x < 160) {
             const pixel_pos = @as(u16, x) + @as(u16, self.ly) * 160;
             self.display[pixel_pos] = colour.rgba_8_8_8_8();

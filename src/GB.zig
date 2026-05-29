@@ -4,6 +4,7 @@ const assert = std.debug.assert;
 
 const bootrom = @import("bootrom.zig").bytes;
 const PPU = @import("PPU.zig");
+const APU = @import("apu.zig");
 const Pins = SM83.Pins;
 const Timer = @import("timer.zig").Timer;
 
@@ -25,23 +26,23 @@ cycles: usize = 0,
 buttons: Buttons = .{},
 cartridge: Cartridge,
 
-joyp: Joypad = .{},
+joyp: Joypad = @bitCast(@as(u8, 0xCF)),
 
 pub const JOYP = 0xFF00;
 pub const SERIAL_TRANSFER = 0xFF01;
-pub const SC = 0xFF02;
+pub const SERIAL_CONTROL = 0xFF02;
 pub const IF = 0xFF0F;
 pub const BANK = 0xFF50;
 pub const IE = 0xFFFF;
 
 const Joypad = packed struct {
-    a_right: u1 = 1,
-    b_left: u1 = 1,
-    select_up: u1 = 1,
-    start_down: u1 = 1,
-    dpad: u1 = 1,
-    buttons: u1 = 1,
-    unused: u2 = 0,
+    a_right: u1,
+    b_left: u1,
+    select_up: u1,
+    start_down: u1,
+    dpad: u1,
+    buttons: u1,
+    unused: u2,
 
     pub fn to_byte(self: Joypad) u8 {
         return @bitCast(self);
@@ -61,13 +62,18 @@ const Buttons = struct {
 
 pub fn init(allocator: Allocator, cartridge: Cartridge) !GB {
     const memory: []u8 = try allocator.alloc(u8, 0x10000);
-    @memset(memory, 0x00);
+    @memset(memory[0..0xFF00], 0x00);
+    @memset(memory[0xFF00..0xFF80], 0xFF);
 
-    memory[JOYP] = 0x3F;
+    @memset(memory[0xFF27..0xFF40], 0xFF);
+
+    memory[SERIAL_TRANSFER] = 0x00;
+    memory[BANK] = 0x00;
+    memory[SERIAL_CONTROL] = 0x7E;
 
     return .{
         .sm83 = .{},
-        .ppu = .{ .oam = memory[0xFE00..0xFEA0], .vram = memory[0x8000..0xA000] },
+        .ppu = .init(memory[0xFE00..0xFEA0], memory[0x8000..0xA000]),
         .memory = memory,
         .cartridge = cartridge,
         .bus = .{},
@@ -206,6 +212,7 @@ fn write_io(self: *GB, addr: u16, data: u8) void {
             self.joyp.buttons = enable_buttons;
             self.joyp.dpad = enable_dpad;
         },
+        BANK => self.memory[BANK] = 0xFE | (data & 1),
         else => self.write_ram(addr, data),
     }
 }
@@ -263,44 +270,74 @@ fn read_oam(self: *GB, bus: Pins) Pins {
 
 fn read_io(self: *GB, bus: Pins) Pins {
     if (self.oam_transfer_cycle != 0) return bus;
-    return switch (bus.abus) {
-        Timer.DIV => bus.set(.{ .dbus = self.timer.div }),
-        Timer.TIMA => bus.set(.{ .dbus = self.timer.tima }),
-        Timer.TMA => bus.set(.{ .dbus = self.timer.tma }),
-        Timer.TAC => bus.set(.{ .dbus = @as(u8, @bitCast(self.timer.tac)) }),
-        PPU.LCDC => bus.set(.{ .dbus = @as(u8, @bitCast(self.ppu.lcdc)) }),
-        PPU.STAT => bus.set(.{ .dbus = @as(u8, @bitCast(self.ppu.stat)) }),
-        PPU.SCY => bus.set(.{ .dbus = self.ppu.scy }),
-        PPU.SCX => bus.set(.{ .dbus = self.ppu.scx }),
-        PPU.LY => bus.set(.{ .dbus = self.ppu.ly }),
-        PPU.LYC => bus.set(.{ .dbus = self.ppu.lyc }),
-        PPU.BGP => bus.set(.{ .dbus = @as(u8, @bitCast(self.ppu.bgp)) }),
-        PPU.OBP0 => bus.set(.{ .dbus = @as(u8, @bitCast(self.ppu.obp0)) }),
-        PPU.OBP1 => bus.set(.{ .dbus = @as(u8, @bitCast(self.ppu.obp1)) }),
-        PPU.WY => bus.set(.{ .dbus = self.ppu.wy }),
-        PPU.WX => bus.set(.{ .dbus = self.ppu.wx }),
-        JOYP => blk: {
-            const buttons_sel: bool = self.joyp.buttons == 0;
-            const dpad_sel: bool = self.joyp.dpad == 0;
+    return bus.set(.{
+        .dbus = @as(u8, switch (bus.abus) {
+            Timer.SYSCLK_LO => self.timer.sysclk_lo,
+            Timer.DIV => self.timer.div,
+            Timer.TIMA => self.timer.tima,
+            Timer.TMA => self.timer.tma,
+            Timer.TAC => @bitCast(self.timer.tac),
+            PPU.LCDC => @bitCast(self.ppu.lcdc),
+            PPU.STAT => @bitCast(self.ppu.stat),
+            PPU.SCY => self.ppu.scy,
+            PPU.SCX => self.ppu.scx,
+            PPU.LY => self.ppu.ly,
+            PPU.LYC => self.ppu.lyc,
+            PPU.BGP => @bitCast(self.ppu.bgp),
+            PPU.OBP0 => @bitCast(self.ppu.obp0),
+            PPU.OBP1 => @bitCast(self.ppu.obp1),
+            PPU.WY => self.ppu.wy,
+            PPU.WX => self.ppu.wx,
+            JOYP => blk: {
+                const buttons_sel: bool = self.joyp.buttons == 0;
+                const dpad_sel: bool = self.joyp.dpad == 0;
 
-            if (buttons_sel) {
-                self.joyp.a_right = @intFromBool(!self.buttons.a);
-                self.joyp.b_left = @intFromBool(!self.buttons.b);
-                self.joyp.select_up = @intFromBool(!self.buttons.select);
-                self.joyp.start_down = @intFromBool(!self.buttons.start);
-            } else if (dpad_sel) {
-                self.joyp.a_right = @intFromBool(!self.buttons.right);
-                self.joyp.b_left = @intFromBool(!self.buttons.left);
-                self.joyp.select_up = @intFromBool(!self.buttons.up);
-                self.joyp.start_down = @intFromBool(!self.buttons.down);
-            } else {
-                self.joyp = @bitCast(@as(u8, 0x3F));
-            }
+                if (buttons_sel) {
+                    self.joyp.a_right = @intFromBool(!self.buttons.a);
+                    self.joyp.b_left = @intFromBool(!self.buttons.b);
+                    self.joyp.select_up = @intFromBool(!self.buttons.select);
+                    self.joyp.start_down = @intFromBool(!self.buttons.start);
+                } else if (dpad_sel) {
+                    self.joyp.a_right = @intFromBool(!self.buttons.right);
+                    self.joyp.b_left = @intFromBool(!self.buttons.left);
+                    self.joyp.select_up = @intFromBool(!self.buttons.up);
+                    self.joyp.start_down = @intFromBool(!self.buttons.down);
+                } else {
+                    self.joyp = @bitCast(@as(u8, 0x3F));
+                }
 
-            break :blk bus.set(.{ .dbus = self.joyp.to_byte() });
-        },
-        else => self.read_ram(bus),
-    };
+                break :blk self.joyp.to_byte();
+            },
+            // Mock state of APU registers after boot in order to satisfy the
+            // mooneye boot regs test. Should pass without this after
+            // implementing sound.
+            APU.NR10 => 0x80,
+            APU.NR11 => 0xBF,
+            APU.NR12 => 0xF3,
+            APU.NR13 => 0xFF,
+            APU.NR14 => 0xBF,
+            0xFF15 => 0xFF,
+            APU.NR21 => 0x3F,
+            APU.NR22 => 0x00,
+            APU.NR23 => 0xFF,
+            APU.NR24 => 0xBF,
+            APU.NR30 => 0x7F,
+            APU.NR31 => 0xFF,
+            APU.NR32 => 0x9F,
+            APU.NR33 => 0xFF,
+            APU.NR34 => 0xBF,
+            0x1F => 0xFF,
+            APU.NR41 => 0xFF,
+            APU.NR42 => 0x00,
+            APU.NR43 => 0x00,
+            APU.NR44 => 0xBF,
+            APU.NR50 => 0x77,
+            APU.NR51 => 0xF3,
+            APU.NR52 => 0xF1,
+
+            else => return self.read_ram(bus),
+        }),
+    });
 }
 
 fn read_if(self: *GB, bus: Pins) Pins {

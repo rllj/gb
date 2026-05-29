@@ -1,8 +1,8 @@
 const Pins = @import("SM83.zig").Pins;
 
 pub const Timer = struct {
-    sysclk_lo: u8 = 0,
-    div: u8 = 0xAB,
+    sysclk_lo: u8 = 0x8B,
+    div: u8 = 0xB5,
     tima: u8 = 0,
     tma: u8 = 0,
     tac: TimerControl = .{},
@@ -18,7 +18,7 @@ pub const Timer = struct {
     const TimerControl = packed struct(u8) {
         clock_select: u2 = 0,
         enable: bool = false,
-        unused: u5 = 0,
+        unused: u5 = 0x1F,
     };
 
     pub const TimerEvents = struct {

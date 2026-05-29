@@ -72,15 +72,15 @@ pub fn main(init: std.process.Init) !void {
                     .terminating => quit = true,
                     .key_down => |keyboard| {
                         switch (keyboard.key.?) {
-                            .k => gb.buttons.a = true,
-                            .l => gb.buttons.b = true,
-                            .h => gb.buttons.select = true,
-                            .j => gb.buttons.start = true,
+                            .x => gb.buttons.a = true,
+                            .z => gb.buttons.b = true,
+                            .enter => gb.buttons.select = true,
+                            .right_shift => gb.buttons.start = true,
 
-                            .w => gb.buttons.up = true,
-                            .a => gb.buttons.left = true,
-                            .s => gb.buttons.down = true,
-                            .d => gb.buttons.right = true,
+                            .up => gb.buttons.up = true,
+                            .left => gb.buttons.left = true,
+                            .down => gb.buttons.down = true,
+                            .right => gb.buttons.right = true,
                             else => {},
                         }
                     },

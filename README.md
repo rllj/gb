@@ -5,10 +5,12 @@ Currently passes the following of [Blargg's test roms](https://github.com/retrio
 * mem_timing
 
 I'm also running some of Gekkio's tests from their [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite):
+
 **Results:**
  - Successes: 34
  - Failures: 61
  - Skipped: 17
+
 | Test Rom | Result |
 |----------|--------|
 | oam_dma_timing.gb | ❌ |

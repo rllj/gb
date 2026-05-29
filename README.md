@@ -11,8 +11,8 @@ Currently passes the following of [Blargg's test roms](https://github.com/retrio
 Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite):
 
 **Results:**
- - Successes: 34
- - Failures: 61
+ - Successes: 35
+ - Failures: 60
  - Skipped: 17
 
 | Test Rom | Result |
@@ -59,7 +59,7 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | rst_timing.gb | ❌ |
 | rom_64Mb.gb | Skipped |
 | rom_4Mb.gb | ✅ |
-| boot_hwio-dmgABCmgb.gb | ❌ |
+| boot_hwio-dmgABCmgb.gb | ✅ |
 | intr_timing.gb | ✅ |
 | boot_sclk_align-dmgABCmgb.gb | ❌ |
 | ram.gb | Skipped |

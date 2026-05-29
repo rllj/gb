@@ -38,7 +38,7 @@ pub const Pins = packed struct(u64) {
     shadow_access: u1 = 0,
     shadow_override: u1 = 0,
     mreq: u1 = 0,
-    int: IRMask = .{},
+    int: IRMask = .{ .unused = 0b111 },
     inta: IRMask = .{},
     prefix_cb: u1 = 0,
     dbus: u8 = 0,

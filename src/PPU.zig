@@ -37,7 +37,7 @@ pub const LCD_WIDTH = 160;
 
 // Externally adressable registers
 lcdc: LCDControl = .{},
-stat: Status = @bitCast(@as(u8, 0)),
+stat: Status = .{},
 scy: u8 = 0,
 scx: u8 = 0,
 ly: u8 = 0,
@@ -186,12 +186,12 @@ const LCDControl = packed struct(u8) {
 
 const Status = packed struct(u8) {
     mode: Mode = .oam_scan,
-    ly_lyc_eq: bool,
-    mode_0_stat_int: bool,
-    mode_1_stat_int: bool,
-    mode_2_stat_int: bool,
-    lyc_stat_int: bool,
-    unused: u1,
+    ly_lyc_eq: bool = false,
+    mode_0_stat_int: bool = false,
+    mode_1_stat_int: bool = false,
+    mode_2_stat_int: bool = false,
+    lyc_stat_int: bool = false,
+    unused: u1 = 1,
 };
 
 const Mode = enum(u2) {

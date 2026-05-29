@@ -315,17 +315,20 @@ pub fn dot(self: *PPU, bus: *Pins) void {
             }
 
             if (!self.is_fetching_obj) {
-                if (switch (self.layer) {
+                const sprite = self.visible_sprites.last();
+                if (sprite != null and sprite.?.x_pos == self.lx) {
+                    self.is_fetching_obj = true;
+                } else if (switch (self.layer) {
                     .background => self.dot_bg(),
                     .window => self.dot_window(),
                 }) |bg_window_pixel| {
-                    const obj_pixel = self.obj_fifo.dequeue();
-                    self.put_pixel(self.merge_pixels(bg_window_pixel, obj_pixel), self.lx);
+                    const obj_pixel = if (self.obj_fifo.len > 0)
+                        self.obj_fifo.dequeue()
+                    else
+                        SpritePixel{};
+                    self.put_pixel(self.merge_pixels(bg_window_pixel, obj_pixel));
                     self.lx += 1;
                 }
-                if (self.visible_sprites.last()) |sprite| if (sprite.x_pos == self.lx) {
-                    self.is_fetching_obj = true;
-                };
             } else {
                 self.dot_sprite();
             }
@@ -593,9 +596,9 @@ fn signed_tile_index(base_addr: u16, offset: u8) u16 {
     return @bitCast(base_addr_signed +% signed_offset * 16);
 }
 
-fn put_pixel(self: *PPU, colour: Colour, x_coord: u8) void {
-    if (x_coord >= 8) {
-        const x = x_coord - 8;
+fn put_pixel(self: *PPU, colour: Colour) void {
+    if (self.lx >= 8) {
+        const x = self.lx - 8;
         if (x < 160) {
             const pixel_pos = @as(u16, x) + @as(u16, self.ly) * 160;
             self.display[pixel_pos] = colour.rgba_8_8_8_8();

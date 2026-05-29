@@ -1,10 +1,14 @@
 # Status
 Currently passes the following of [Blargg's test roms](https://github.com/retrio/gb-test-roms/tree/c240dd7d700e5c0b00a7bbba52b53e4ee67b5f15):
-* cpu_insts
-* instr_timing
-* mem_timing
+| Test Rom | Result |
+|----------|--------|
+| cpu_instrs.gb | ✅ |
+| halt_bug.gb | ❌ |
+| instr_timing.gb | ✅ |
+| mem_timing.gb | ✅ |
+| oam_bug.gb | ❌ |
 
-I'm also running some of Gekkio's tests from their [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite):
+Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite):
 
 **Results:**
  - Successes: 34

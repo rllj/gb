@@ -67,7 +67,7 @@ pub fn init(allocator: Allocator, cartridge: Cartridge) !GB {
 
     return .{
         .sm83 = .{},
-        .ppu = .{ .oam = memory[0xFE00..0xFEA0], .vram = memory[0x8000..0xA000] },
+        .ppu = .init(memory[0xFE00..0xFEA0], memory[0x8000..0xA000]),
         .memory = memory,
         .cartridge = cartridge,
         .bus = .{},

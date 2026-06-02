@@ -5,7 +5,7 @@ const assert = std.debug.assert;
 const common = @import("common.zig");
 const BoundedArray = common.BoundedArray;
 const build_bitstring = common.build_bitstring;
-const Pins = @import("SM83.zig").Pins;
+const Bus = @import("SM83.zig").Bus;
 
 const PPU = @This();
 
@@ -241,7 +241,7 @@ pub fn init(oam: []u8, vram: []u8) PPU {
 }
 
 /// To be called at 4.194304 MHz.
-pub fn dot(self: *PPU, bus: *Pins) void {
+pub fn dot(self: *PPU, bus: *Bus) void {
     if (self.lcdc.lcd_enable == 0) return;
 
     self.stat.ly_lyc_eq = self.ly == self.lyc;

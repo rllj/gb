@@ -1,4 +1,4 @@
-const Pins = @import("SM83.zig").Pins;
+const Bus = @import("SM83.zig").Bus;
 
 pub const Timer = struct {
     sysclk_lo: u8 = 0x8B,
@@ -30,7 +30,7 @@ pub const Timer = struct {
     pub fn tick(
         self: *Timer,
         prev_timer: Timer,
-        bus: Pins,
+        bus: Bus,
     ) TimerEvents {
         var events: TimerEvents = .{};
 
@@ -72,7 +72,7 @@ pub const Timer = struct {
         return events;
     }
 
-    fn bus_tima_write(bus: Pins) bool {
+    fn bus_tima_write(bus: Bus) bool {
         return bus.abus == TIMA and bus.mreq == 1 and bus.wr == 1;
     }
 };

@@ -5,11 +5,11 @@ const assert = std.debug.assert;
 const bootrom = @import("bootrom.zig").bytes;
 const PPU = @import("PPU.zig");
 const APU = @import("apu.zig");
-const Pins = SM83.Pins;
 const Timer = @import("timer.zig").Timer;
 
 pub const SM83 = @import("SM83.zig");
 pub const Cartridge = @import("cartridge.zig").Cartridge;
+const Bus = SM83.Bus;
 
 const logger = @import("std").log.scoped(.gameboy);
 
@@ -17,7 +17,7 @@ const GB = @This();
 
 sm83: SM83,
 ppu: PPU,
-bus: Pins,
+bus: Bus,
 memory: []u8,
 timer: Timer,
 timer_events: Timer.TimerEvents = .{},
@@ -88,9 +88,7 @@ pub fn deinit(self: *GB, allocator: Allocator) void {
 
 pub fn tick_tcycle(self: *GB) void {
     self.ppu.dot(&self.bus);
-    if (self.cycles % 4 == 0) {
-        self.cycle_cpu();
-    }
+    self.cycle_cpu();
 
     const prev_timer = self.timer;
     self.timer_events = self.timer.tick(
@@ -104,15 +102,10 @@ pub fn tick_tcycle(self: *GB) void {
     self.cycles +%= 1;
 }
 
-pub fn tick_mcycle(self: *GB) void {
-    for (0..4) |_| {
-        self.tick_tcycle();
-    }
-}
-
 fn cycle_cpu(self: *GB) void {
-    const bus = self.sm83.tick(self.bus);
-    self.bus = self.handle_cpu_bus(bus);
+    self.sm83.bus = self.bus;
+    self.sm83.tick_tcycle();
+    self.bus = self.handle_cpu_bus(self.sm83.bus);
 
     if (self.oam_transfer_cycle != 0) {
         const oam_addr: u16 = 160 - self.oam_transfer_cycle;
@@ -123,7 +116,7 @@ fn cycle_cpu(self: *GB) void {
     }
 }
 
-fn handle_cpu_bus(self: *GB, bus: Pins) Pins {
+fn handle_cpu_bus(self: *GB, bus: Bus) Bus {
     return if (bus.mreq == 1 and bus.wr == 1)
         self.mem_write(bus)
     else if (bus.mreq == 1 and bus.rd == 1)
@@ -132,7 +125,7 @@ fn handle_cpu_bus(self: *GB, bus: Pins) Pins {
         bus;
 }
 
-fn mem_write(self: *GB, bus: Pins) Pins {
+fn mem_write(self: *GB, bus: Bus) Bus {
     switch (bus.abus) {
         0x0000...0x7FFF => self.cartridge.write(bus.abus, bus.dbus),
         0x8000...0x9FFF => self.write_vram(bus.abus, bus.dbus),
@@ -171,7 +164,7 @@ fn write_oam(self: *GB, addr: u16, data: u8) void {
     self.write_ram(addr, data);
 }
 
-fn write_if(_: *GB, bus: Pins) Pins {
+fn write_if(_: *GB, bus: Bus) Bus {
     return bus.set(.{ .int = @as(SM83.IRMask, @bitCast(bus.dbus)) });
 }
 
@@ -221,7 +214,7 @@ fn write_ie(self: *GB, data: u8) void {
     self.sm83.ie = @bitCast(data);
 }
 
-fn mem_read(self: *GB, bus: Pins) Pins {
+fn mem_read(self: *GB, bus: Bus) Bus {
     return switch (bus.abus) {
         0x0000...0x00FF => self.read_bootrom(bus),
         0x0100...0x7FFF => bus.set(.{ .dbus = self.cartridge.read(bus.abus) }),
@@ -238,22 +231,22 @@ fn mem_read(self: *GB, bus: Pins) Pins {
     };
 }
 
-fn read_vram(self: *GB, bus: Pins) Pins {
+fn read_vram(self: *GB, bus: Bus) Bus {
     if (self.oam_transfer_cycle != 0) return bus;
     if (self.ppu.stat.mode == .draw and self.ppu.lcdc.lcd_enable == 1) return bus;
     return bus.set(.{ .dbus = self.memory[bus.abus] });
 }
 
-fn read_ram(self: *GB, bus: Pins) Pins {
+fn read_ram(self: *GB, bus: Bus) Bus {
     if (self.oam_transfer_cycle != 0) return bus;
     return bus.set(.{ .dbus = self.memory[bus.abus] });
 }
 
-fn read_hram(self: *GB, bus: Pins) Pins {
+fn read_hram(self: *GB, bus: Bus) Bus {
     return bus.set(.{ .dbus = self.memory[bus.abus] });
 }
 
-fn read_bootrom(self: *GB, bus: Pins) Pins {
+fn read_bootrom(self: *GB, bus: Bus) Bus {
     if (self.oam_transfer_cycle != 0) return bus;
     if (self.memory[BANK] & 1 == 0) {
         return bus.set(.{ .dbus = bootrom[bus.abus] });
@@ -262,13 +255,13 @@ fn read_bootrom(self: *GB, bus: Pins) Pins {
     }
 }
 
-fn read_oam(self: *GB, bus: Pins) Pins {
+fn read_oam(self: *GB, bus: Bus) Bus {
     if (self.oam_transfer_cycle != 0) return bus;
     if ((self.ppu.stat.mode == .draw or self.ppu.stat.mode == .oam_scan) and self.ppu.lcdc.lcd_enable == 1) return bus;
     return bus.set(.{ .dbus = self.memory[bus.abus] });
 }
 
-fn read_io(self: *GB, bus: Pins) Pins {
+fn read_io(self: *GB, bus: Bus) Bus {
     if (self.oam_transfer_cycle != 0) return bus;
     return bus.set(.{
         .dbus = @as(u8, switch (bus.abus) {
@@ -340,12 +333,12 @@ fn read_io(self: *GB, bus: Pins) Pins {
     });
 }
 
-fn read_if(self: *GB, bus: Pins) Pins {
+fn read_if(self: *GB, bus: Bus) Bus {
     if (self.oam_transfer_cycle != 0) return bus;
     return bus.set(.{ .dbus = @as(u8, @bitCast(bus.int)) });
 }
 
-fn read_ie(self: *GB, bus: Pins) Pins {
+fn read_ie(self: *GB, bus: Bus) Bus {
     return bus.set(.{ .dbus = @as(u8, @bitCast(self.sm83.ie)) });
 }
 

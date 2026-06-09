@@ -331,14 +331,8 @@ fn decode(self: *SM83) void {
     self.mcycle = 0;
 
     if (self.has_pending_interrupt()) {
-        if (self.ime) {
-            self.bus.halt = 0;
-            return self.service_interrupt();
-        }
-        if (self.bus.halt == 1) {
-            self.bus.halt = 0;
-            self.registers.pc -%= 1; // HALT bug
-        }
+        self.bus.halt = 0;
+        if (self.ime) return self.service_interrupt();
     }
     if (self.bus.prefix_cb == 1) {
         self.curr_inst = inst_table.cb_prefix[self.registers.ir];
@@ -670,7 +664,11 @@ fn apply_misc_op(self: *SM83, op: MCycle.MiscOp) void {
         .pc_from_joypad_irq,
         => |irq| self.registers.pc = @intFromEnum(irq),
         .prefix_cb => self.bus.prefix_cb = 1,
-        .halt => self.bus.halt = 1,
+        .halt => {
+            if (self.has_pending_interrupt() and !self.ime) {
+                self.registers.pc -%= 1;
+            } else self.bus.halt = 1;
+        },
         .stop => self.bus.halt = 1, // TODO proper STOP
         .none => {},
     }

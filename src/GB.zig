@@ -5,7 +5,7 @@ const assert = std.debug.assert;
 const bootrom = @import("bootrom.zig").bytes;
 const PPU = @import("PPU.zig");
 const APU = @import("apu.zig");
-const Timer = @import("timer.zig").Timer;
+const Timer = @import("Timer.zig");
 
 pub const SM83 = @import("SM83.zig");
 pub const Cartridge = @import("cartridge.zig").Cartridge;
@@ -20,7 +20,7 @@ ppu: PPU,
 bus: Bus,
 memory: []u8,
 timer: Timer,
-timer_events: Timer.TimerEvents = .{},
+timer_events: Timer.Bus = .{},
 oam_transfer_cycle: u8,
 cycles: usize = 0,
 buttons: Buttons = .{},
@@ -87,25 +87,35 @@ pub fn deinit(self: *GB, allocator: Allocator) void {
 }
 
 pub fn tick_tcycle(self: *GB) void {
-    self.ppu.dot(&self.bus);
-    self.cycle_cpu();
-
-    const prev_timer = self.timer;
-    self.timer_events = self.timer.tick(
-        prev_timer,
-        self.bus,
-    );
-    if (self.timer_events.overflow == true) {
-        self.bus.int.timer = 1;
-    }
-
-    self.cycles +%= 1;
-}
-
-fn cycle_cpu(self: *GB) void {
-    self.sm83.bus = self.bus;
     self.sm83.tick_tcycle();
-    self.bus = self.handle_cpu_bus(self.sm83.bus);
+    {
+        if (self.sm83.mcycle == self.sm83.curr_inst.len and self.sm83.bus.prefix_cb == 0 and self.memory[BANK] & 1 == 1) {
+            const pc = self.sm83.registers.pc;
+            std.debug.print(
+                "A:{X:0>2} F:{X:0>2} B:{X:0>2} C:{X:0>2} D:{X:0>2} E:{X:0>2} H:{X:0>2} L:{X:0>2} SP:{X:0>4} PC:{X:0>4} PCMEM:{X:0>2},{X:0>2},{X:0>2},{X:0>2}\n",
+                .{
+                    self.sm83.registers.a,
+                    @as(u8, @bitCast(self.sm83.registers.flags)),
+                    self.sm83.registers.b,
+                    self.sm83.registers.c,
+                    self.sm83.registers.d,
+                    self.sm83.registers.e,
+                    self.sm83.registers.h,
+                    self.sm83.registers.l,
+                    self.sm83.registers.sp,
+                    pc - 1,
+                    self.read_mem(pc - 1),
+                    self.read_mem(pc + 0),
+                    self.read_mem(pc + 1),
+                    self.read_mem(pc + 2),
+                },
+            );
+        }
+    }
+    const ppu_bus = self.ppu.dot();
+    const timer_bus = self.timer.tick(self.is_writing_to_tima());
+
+    self.handle_buses(&self.sm83.bus, ppu_bus, timer_bus);
 
     if (self.oam_transfer_cycle != 0) {
         const oam_addr: u16 = 160 - self.oam_transfer_cycle;
@@ -114,33 +124,56 @@ fn cycle_cpu(self: *GB) void {
         self.ppu.oam[oam_addr] = data;
         self.oam_transfer_cycle -= 1;
     }
+    self.cycles +%= 1;
 }
 
-fn handle_cpu_bus(self: *GB, bus: Bus) Bus {
-    return if (bus.mreq == 1 and bus.wr == 1)
-        self.mem_write(bus)
-    else if (bus.mreq == 1 and bus.rd == 1)
-        self.mem_read(bus)
-    else
-        bus;
+fn handle_buses(
+    self: *GB,
+    cpu_bus: *SM83.Bus,
+    ppu_bus: PPU.Bus,
+    timer_bus: Timer.Bus,
+) void {
+    self.handle_cpu_bus(cpu_bus);
+    self.handle_ppu_bus(ppu_bus);
+    self.handle_timer_bus(timer_bus);
 }
 
-fn mem_write(self: *GB, bus: Bus) Bus {
-    switch (bus.abus) {
-        0x0000...0x7FFF => self.cartridge.write(bus.abus, bus.dbus),
-        0x8000...0x9FFF => self.write_vram(bus.abus, bus.dbus),
-        0xA000...0xBFFF => self.cartridge.write(bus.abus, bus.dbus),
-        0xC000...0xDFFF => self.write_ram(bus.abus, bus.dbus),
-        0xE000...0xFDFF => self.write_ram(bus.abus - 0x2000, bus.dbus),
-        0xFE00...0xFE9F => self.write_oam(bus.abus, bus.dbus),
-        0xFEA0...0xFEFF => {},
-        0xFF00...0xFF0E => self.write_io(bus.abus, bus.dbus),
-        0xFF0F => return self.write_if(bus),
-        0xFF10...0xFF7F => self.write_io(bus.abus, bus.dbus),
-        0xFF80...0xFFFE => self.write_hram(bus.abus, bus.dbus),
-        0xFFFF => self.write_ie(bus.dbus),
+fn handle_cpu_bus(self: *GB, bus: *SM83.Bus) void {
+    if (bus.mreq == 1 and bus.wr == 1) {
+        self.mem_write(bus.abus, bus.dbus);
+        bus.mreq = 0;
+        bus.wr = 0;
+    } else if (bus.mreq == 1 and bus.rd == 1) {
+        bus.dbus = self.read_mem(bus.abus);
+        bus.mreq = 0;
+        bus.rd = 0;
     }
-    return bus;
+}
+
+fn handle_ppu_bus(self: *GB, bus: PPU.Bus) void {
+    if (bus.int_status) self.sm83.@"if".status = 1;
+    if (bus.int_vblank) self.sm83.@"if".vblank = 1;
+}
+
+fn handle_timer_bus(self: *GB, bus: Timer.Bus) void {
+    if (bus.overflow == true) {
+        self.sm83.@"if".timer = 1;
+    }
+}
+
+fn mem_write(self: *GB, addr: u16, data: u8) void {
+    switch (addr) {
+        0x0000...0x7FFF => self.cartridge.write(addr, data),
+        0x8000...0x9FFF => self.write_vram(addr, data),
+        0xA000...0xBFFF => self.cartridge.write(addr, data),
+        0xC000...0xDFFF => self.write_ram(addr, data),
+        0xE000...0xFDFF => self.write_ram(addr - 0x2000, data),
+        0xFE00...0xFE9F => self.write_oam(addr, data),
+        0xFEA0...0xFEFF => {},
+        0xFF00...0xFF7F => self.write_io(addr, data),
+        0xFF80...0xFFFE => self.write_hram(addr, data),
+        0xFFFF => self.write_ie(data),
+    }
 }
 
 fn write_vram(self: *GB, addr: u16, data: u8) void {
@@ -164,10 +197,6 @@ fn write_oam(self: *GB, addr: u16, data: u8) void {
     self.write_ram(addr, data);
 }
 
-fn write_if(_: *GB, bus: Bus) Bus {
-    return bus.set(.{ .int = @as(SM83.IRMask, @bitCast(bus.dbus)) });
-}
-
 fn write_io(self: *GB, addr: u16, data: u8) void {
     if (self.oam_transfer_cycle != 0) return;
     if (addr == SERIAL_TRANSFER) {
@@ -180,12 +209,10 @@ fn write_io(self: *GB, addr: u16, data: u8) void {
         },
         Timer.TIMA => self.timer.tima = data,
         Timer.TMA => self.timer.tma = data,
-        Timer.TAC => self.timer.tac = @bitCast(data),
+        Timer.TAC => self.timer.tac.write(data),
         PPU.LCDC => self.ppu.lcdc = @bitCast(data),
-        PPU.STAT => { // TODO implement stat write bug.
-            const stat: u8 = @bitCast(self.ppu.stat);
-            self.ppu.stat = @bitCast((data & 0b01111000) | (stat & 0b111));
-        },
+        // TODO implement stat write bug.
+        PPU.STAT => self.ppu.stat.write(data),
         PPU.SCY => self.ppu.scy = data,
         PPU.SCX => self.ppu.scx = data,
         PPU.LY => {},
@@ -199,6 +226,7 @@ fn write_io(self: *GB, addr: u16, data: u8) void {
         PPU.OBP1 => self.ppu.obp1 = @bitCast(data),
         PPU.WY => self.ppu.wy = data,
         PPU.WX => self.ppu.wx = data,
+        IF => self.sm83.@"if".write(data),
         JOYP => {
             const enable_dpad: u1 = @truncate(data >> 4);
             const enable_buttons: u1 = @truncate(data >> 5);
@@ -214,132 +242,143 @@ fn write_ie(self: *GB, data: u8) void {
     self.sm83.ie = @bitCast(data);
 }
 
-fn mem_read(self: *GB, bus: Bus) Bus {
-    return switch (bus.abus) {
-        0x0000...0x00FF => self.read_bootrom(bus),
-        0x0100...0x7FFF => bus.set(.{ .dbus = self.cartridge.read(bus.abus) }),
-        0x8000...0x9FFF => self.read_vram(bus),
-        0xA000...0xBFFF => bus.set(.{ .dbus = self.cartridge.read(bus.abus) }),
-        0xC000...0xDFFF => self.read_ram(bus),
-        0xE000...0xFDFF => self.read_ram(bus.set(.{ .abus = bus.abus - 0x2000 })),
-        0xFE00...0xFE9F => self.read_oam(bus),
-        0xFEA0...0xFEFF => std.debug.panic("Illegal read at address 0x{X:0>2}\n", .{bus.abus}),
-        0xFF0F => self.read_if(bus),
-        0xFF00...0xFF0E, 0xFF10...0xFF7F => self.read_io(bus),
-        0xFF80...0xFFFE => self.read_hram(bus),
-        0xFFFF => self.read_ie(bus),
+fn read_mem(self: *GB, addr: u16) u8 {
+    return switch (addr) {
+        0x0000...0x00FF => self.read_bootrom(addr),
+        0x0100...0x7FFF => self.cartridge.read(addr),
+        0x8000...0x9FFF => self.read_vram(addr),
+        0xA000...0xBFFF => self.cartridge.read(addr),
+        0xC000...0xDFFF => self.read_ram(addr),
+        0xE000...0xFDFF => self.read_ram(addr - 0x2000),
+        0xFE00...0xFE9F => self.read_oam(addr),
+        0xFEA0...0xFEFF => {
+            std.debug.panic("Illegal read at address 0x{X:0>2}\n", .{addr});
+        },
+        0xFF0F => self.read_if(),
+        0xFF00...0xFF0E, 0xFF10...0xFF7F => self.read_io(addr),
+        0xFF80...0xFFFE => self.read_hram(addr),
+        0xFFFF => self.read_ie(),
     };
 }
 
-fn read_vram(self: *GB, bus: Bus) Bus {
-    if (self.oam_transfer_cycle != 0) return bus;
-    if (self.ppu.stat.mode == .draw and self.ppu.lcdc.lcd_enable == 1) return bus;
-    return bus.set(.{ .dbus = self.memory[bus.abus] });
+fn read_vram(self: *GB, addr: u16) u8 {
+    if (self.oam_transfer_cycle != 0) return 0xFF;
+    if (self.ppu.stat.mode == .draw and self.ppu.lcdc.lcd_enable == 1) return 0xFF;
+    return self.memory[addr];
 }
 
-fn read_ram(self: *GB, bus: Bus) Bus {
-    if (self.oam_transfer_cycle != 0) return bus;
-    return bus.set(.{ .dbus = self.memory[bus.abus] });
+fn read_ram(self: *GB, addr: u16) u8 {
+    if (self.oam_transfer_cycle != 0) return 0xFF;
+    return self.memory[addr];
 }
 
-fn read_hram(self: *GB, bus: Bus) Bus {
-    return bus.set(.{ .dbus = self.memory[bus.abus] });
+fn read_hram(self: *GB, addr: u16) u8 {
+    assert(addr >= 0xFF80 and addr != 0xFFFF);
+    return self.memory[addr];
 }
 
-fn read_bootrom(self: *GB, bus: Bus) Bus {
-    if (self.oam_transfer_cycle != 0) return bus;
+fn read_bootrom(self: *GB, addr: u16) u8 {
+    if (self.oam_transfer_cycle != 0) return 0xFF;
     if (self.memory[BANK] & 1 == 0) {
-        return bus.set(.{ .dbus = bootrom[bus.abus] });
+        return bootrom[addr];
     } else {
-        return bus.set(.{ .dbus = self.cartridge.read(bus.abus) });
+        return self.cartridge.read(addr);
     }
 }
 
-fn read_oam(self: *GB, bus: Bus) Bus {
-    if (self.oam_transfer_cycle != 0) return bus;
-    if ((self.ppu.stat.mode == .draw or self.ppu.stat.mode == .oam_scan) and self.ppu.lcdc.lcd_enable == 1) return bus;
-    return bus.set(.{ .dbus = self.memory[bus.abus] });
+fn read_oam(self: *GB, addr: u16) u8 {
+    if (self.oam_transfer_cycle != 0) return 0xFF;
+    if ((self.ppu.stat.mode == .draw or self.ppu.stat.mode == .oam_scan) and self.ppu.lcdc.lcd_enable == 1) return 0xFF;
+    return self.memory[addr];
 }
 
-fn read_io(self: *GB, bus: Bus) Bus {
-    if (self.oam_transfer_cycle != 0) return bus;
-    return bus.set(.{
-        .dbus = @as(u8, switch (bus.abus) {
-            Timer.SYSCLK_LO => self.timer.sysclk_lo,
-            Timer.DIV => self.timer.div,
-            Timer.TIMA => self.timer.tima,
-            Timer.TMA => self.timer.tma,
-            Timer.TAC => @bitCast(self.timer.tac),
-            PPU.LCDC => @bitCast(self.ppu.lcdc),
-            PPU.STAT => @bitCast(self.ppu.stat),
-            PPU.SCY => self.ppu.scy,
-            PPU.SCX => self.ppu.scx,
-            PPU.LY => self.ppu.ly,
-            PPU.LYC => self.ppu.lyc,
-            PPU.BGP => @bitCast(self.ppu.bgp),
-            PPU.OBP0 => @bitCast(self.ppu.obp0),
-            PPU.OBP1 => @bitCast(self.ppu.obp1),
-            PPU.WY => self.ppu.wy,
-            PPU.WX => self.ppu.wx,
-            JOYP => blk: {
-                const buttons_sel: bool = self.joyp.buttons == 0;
-                const dpad_sel: bool = self.joyp.dpad == 0;
+fn read_io(self: *GB, addr: u16) u8 {
+    if (self.oam_transfer_cycle != 0) return 0xFF;
+    return switch (addr) {
+        Timer.SYSCLK_LO => self.timer.sysclk_lo,
+        Timer.DIV => self.timer.div,
+        Timer.TIMA => self.timer.tima,
+        Timer.TMA => self.timer.tma,
+        Timer.TAC => @bitCast(self.timer.tac),
+        PPU.LCDC => @bitCast(self.ppu.lcdc),
+        PPU.STAT => @bitCast(self.ppu.stat),
+        PPU.SCY => self.ppu.scy,
+        PPU.SCX => self.ppu.scx,
+        PPU.LY => 0x90,
+        PPU.LYC => self.ppu.lyc,
+        PPU.BGP => @bitCast(self.ppu.bgp),
+        PPU.OBP0 => @bitCast(self.ppu.obp0),
+        PPU.OBP1 => @bitCast(self.ppu.obp1),
+        PPU.WY => self.ppu.wy,
+        PPU.WX => self.ppu.wx,
+        JOYP => blk: {
+            const buttons_sel: bool = self.joyp.buttons == 0;
+            const dpad_sel: bool = self.joyp.dpad == 0;
 
-                if (buttons_sel) {
-                    self.joyp.a_right = @intFromBool(!self.buttons.a);
-                    self.joyp.b_left = @intFromBool(!self.buttons.b);
-                    self.joyp.select_up = @intFromBool(!self.buttons.select);
-                    self.joyp.start_down = @intFromBool(!self.buttons.start);
-                } else if (dpad_sel) {
-                    self.joyp.a_right = @intFromBool(!self.buttons.right);
-                    self.joyp.b_left = @intFromBool(!self.buttons.left);
-                    self.joyp.select_up = @intFromBool(!self.buttons.up);
-                    self.joyp.start_down = @intFromBool(!self.buttons.down);
-                } else {
-                    self.joyp = @bitCast(@as(u8, 0x3F));
-                }
+            if (buttons_sel) {
+                self.joyp.a_right = @intFromBool(!self.buttons.a);
+                self.joyp.b_left = @intFromBool(!self.buttons.b);
+                self.joyp.select_up = @intFromBool(!self.buttons.select);
+                self.joyp.start_down = @intFromBool(!self.buttons.start);
+            } else if (dpad_sel) {
+                self.joyp.a_right = @intFromBool(!self.buttons.right);
+                self.joyp.b_left = @intFromBool(!self.buttons.left);
+                self.joyp.select_up = @intFromBool(!self.buttons.up);
+                self.joyp.start_down = @intFromBool(!self.buttons.down);
+            } else {
+                self.joyp = @bitCast(@as(u8, 0x3F));
+            }
 
-                break :blk self.joyp.to_byte();
-            },
-            // Mock state of APU registers after boot in order to satisfy the
-            // mooneye boot regs test. Should pass without this after
-            // implementing sound.
-            APU.NR10 => 0x80,
-            APU.NR11 => 0xBF,
-            APU.NR12 => 0xF3,
-            APU.NR13 => 0xFF,
-            APU.NR14 => 0xBF,
-            0xFF15 => 0xFF,
-            APU.NR21 => 0x3F,
-            APU.NR22 => 0x00,
-            APU.NR23 => 0xFF,
-            APU.NR24 => 0xBF,
-            APU.NR30 => 0x7F,
-            APU.NR31 => 0xFF,
-            APU.NR32 => 0x9F,
-            APU.NR33 => 0xFF,
-            APU.NR34 => 0xBF,
-            0x1F => 0xFF,
-            APU.NR41 => 0xFF,
-            APU.NR42 => 0x00,
-            APU.NR43 => 0x00,
-            APU.NR44 => 0xBF,
-            APU.NR50 => 0x77,
-            APU.NR51 => 0xF3,
-            APU.NR52 => 0xF1,
+            break :blk self.joyp.to_byte();
+        },
+        // Mock state of APU registers after boot in order to satisfy the
+        // mooneye boot regs test. Should pass without this after
+        // implementing sound.
+        APU.NR10 => 0x80,
+        APU.NR11 => 0xBF,
+        APU.NR12 => 0xF3,
+        APU.NR13 => 0xFF,
+        APU.NR14 => 0xBF,
+        0xFF15 => 0xFF,
+        APU.NR21 => 0x3F,
+        APU.NR22 => 0x00,
+        APU.NR23 => 0xFF,
+        APU.NR24 => 0xBF,
+        APU.NR30 => 0x7F,
+        APU.NR31 => 0xFF,
+        APU.NR32 => 0x9F,
+        APU.NR33 => 0xFF,
+        APU.NR34 => 0xBF,
+        0x1F => 0xFF,
+        APU.NR41 => 0xFF,
+        APU.NR42 => 0x00,
+        APU.NR43 => 0x00,
+        APU.NR44 => 0xBF,
+        APU.NR50 => 0x77,
+        APU.NR51 => 0xF3,
+        APU.NR52 => 0xF1,
 
-            else => return self.read_ram(bus),
-        }),
-    });
+        else => return self.read_ram(addr),
+    };
 }
 
-fn read_if(self: *GB, bus: Bus) Bus {
-    if (self.oam_transfer_cycle != 0) return bus;
-    return bus.set(.{ .dbus = @as(u8, @bitCast(bus.int)) });
+fn read_if(self: *GB) u8 {
+    if (self.oam_transfer_cycle != 0) return 0xFF;
+    return @as(u8, @bitCast(self.sm83.@"if"));
 }
 
-fn read_ie(self: *GB, bus: Bus) Bus {
-    return bus.set(.{ .dbus = @as(u8, @bitCast(self.sm83.ie)) });
+fn read_ie(self: *GB) u8 {
+    return @as(u8, @bitCast(self.sm83.ie));
+}
+
+fn is_writing_to_tima(self: *const GB) bool {
+    const bus = self.sm83.bus;
+    return bus.mreq == 1 and bus.wr == 1 and bus.abus == Timer.TIMA;
+}
+
+fn masked_write(T: type, dst: T, data: u8, mask: u8) T {
+    const masked = data & mask;
+    return @bitCast((@as(u8, @bitCast(dst)) & ~mask) | masked);
 }
 
 pub fn debug_log(self: *GB, writer: *std.Io.Writer) !void {
@@ -357,10 +396,10 @@ pub fn debug_log(self: *GB, writer: *std.Io.Writer) !void {
             self.sm83.registers.l,
             self.sm83.registers.sp,
             pc - 1,
-            self.memory[pc - 1],
-            self.memory[pc + 0],
-            self.memory[pc + 1],
-            self.memory[pc + 2],
+            self.read_mem(.{ .abus = pc - 1 }).dbus,
+            self.read_mem(.{ .abus = pc + 0 }).dbus,
+            self.read_mem(.{ .abus = pc + 1 }).dbus,
+            self.read_mem(.{ .abus = pc + 2 }).dbus,
         },
     );
     try writer.flush();

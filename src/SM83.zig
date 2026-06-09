@@ -15,6 +15,7 @@ ime: bool = false,
 // Since the gameboy delays the EI instruction by a cycle for some reason.
 ei_counter: u2 = 0,
 ie: IRMask = .{},
+@"if": IRMask = .{},
 
 curr_inst: Inst = inst_table.no_prefix[0x00],
 mcycle: u3 = 0,
@@ -94,10 +95,8 @@ const MCycle = struct {
         inc_sp,
         inc_pc,
         inc_hl_pc,
-        inc_wz_pc,
         inc_wz,
         ld_sp_hl,
-        ld_w_adj_pch,
         sp_from_sp,
         none,
     };
@@ -114,7 +113,7 @@ const MCycle = struct {
         add_l_e,
         add_l_l,
         add_l_lsb_sp,
-        add_z_pcl,
+        add_spl_z,
         add_z_spl,
         and_a_r,
         and_a_z,
@@ -127,6 +126,7 @@ const MCycle = struct {
         daa,
         dec_r,
         inc_r,
+        jr,
         ld_a_z,
         ld_h_adc_sph_adj,
         ld_r_r,
@@ -184,10 +184,13 @@ const MCycle = struct {
         di,
         ei,
         hl_from_wz,
-        pc_from_addr,
+        pc_from_rst,
         pc_from_wz_ime,
         pc_from_wz,
         sp_from_wz,
+        prefix_cb,
+        halt,
+        stop,
         none,
         pc_from_vblank_irq = 0x40,
         pc_from_status_irq = 0x48,
@@ -198,27 +201,27 @@ const MCycle = struct {
 };
 
 pub const Bus = packed struct(u64) {
-    m1: u1 = 0,
-    exec_phase: u2 = 0,
-    data_phase: u2 = 0,
-    write_phase: u2 = 0,
-    pch_phase: u1 = 0,
-    clk: u2 = 0,
+    unused_m1: u1 = 0,
+    unused_exec_phase: u2 = 0,
+    unused_data_phase: u2 = 0,
+    unused_write_phase: u2 = 0,
+    unused_pch_phase: u1 = 0,
+    unused_clk: u2 = 0,
     halt: u1 = 0,
-    sys_reset: u1 = 0,
-    pwron_reset: u1 = 0,
-    stop: u1 = 0,
-    clk_ready: u1 = 0,
-    nmi: u1 = 0,
+    unused_sys_reset: u1 = 0,
+    unused_pwron_reset: u1 = 0,
+    unused_stop: u1 = 0,
+    unused_clk_ready: u1 = 0,
+    unused_nmi: u1 = 0,
     rd: u1 = 0,
     wr: u1 = 0,
-    oe: u1 = 0,
-    internal_access: u1 = 0,
-    shadow_access: u1 = 0,
-    shadow_override: u1 = 0,
+    unused_oe: u1 = 0,
+    unused_internal_access: u1 = 0,
+    unused_shadow_access: u1 = 0,
+    unused_shadow_override: u1 = 0,
     mreq: u1 = 0,
-    int: IRMask = .{},
-    inta: IRMask = .{},
+    unused_int: IRMask = .{},
+    unused_inta: IRMask = .{},
     prefix_cb: u1 = 0,
     dbus: u8 = 0,
     abus: u16 = 0,
@@ -238,29 +241,56 @@ pub const IRMask = packed struct(u8) {
     timer: u1 = 0,
     serial: u1 = 0,
     joypad: u1 = 0,
-    unused: u3 = 0,
+    unused: u3 = 0b111,
 
     pub fn to_byte(self: IRMask) u8 {
         return @bitCast(self);
     }
+
+    pub fn write(self: *IRMask, data: u8) void {
+        const mask: u8 = 0b00011111;
+        self.* = @bitCast((data & mask) | (self.to_byte() & ~mask));
+    }
 };
 
 pub fn tick_tcycle(self: *SM83) void {
-    self.bus.mreq = 0;
-    self.bus.wr = 0;
-    self.bus.rd = 0;
-    std.debug.print("pc: 0x{X:0>4}\n", .{self.registers.pc});
+    blk: {
+        if (self.mcycle == self.curr_inst.len) {
+            if (self.ei_counter > 0) {
+                self.ei_counter -= 1;
+                if (self.ei_counter == 0) {
+                    self.ime = true;
+                }
+            }
 
-    if (self.mcycle == self.curr_inst.len) {
-        self.decode();
+            if (self.bus.halt == 1) {
+                if (self.has_pending_interrupt()) {
+                    self.mcycle = 0;
+                    self.bus.halt = 0;
+                    if (self.ime) {
+                        self.service_interrupt();
+                        break :blk;
+                    } else self.registers.pc -= 1;
+                } else return;
+            }
+
+            self.mcycle = 0;
+            if (self.ime and self.has_pending_interrupt()) {
+                self.service_interrupt();
+            } else {
+                if (self.bus.prefix_cb == 1) {
+                    self.curr_inst = inst_table.cb_prefix[self.registers.ir];
+                    self.bus.prefix_cb = 0;
+                } else {
+                    self.curr_inst = inst_table.no_prefix[self.registers.ir];
+                }
+            }
+        }
     }
 
     const mcycle = self.curr_inst.buf[self.mcycle];
-
     switch (self.tcycle) {
-        0 => {
-            self.apply_addr_op(mcycle.addr);
-        },
+        0 => self.apply_addr_op(mcycle.addr),
         1 => self.apply_alu_op(mcycle.alu),
         2 => {
             if (mem.eql(u8, @tagName(mcycle.data)[0..2], "rd")) {
@@ -270,38 +300,18 @@ pub fn tick_tcycle(self: *SM83) void {
             self.apply_idu_op(mcycle.idu);
         },
         3 => {
-            self.apply_misc_op(mcycle.misc);
             self.apply_data_op(mcycle.data);
+            self.apply_misc_op(mcycle.misc);
             self.mcycle += self.skip + 1;
             self.skip = 0;
-
-            if (self.ei_counter > 0) {
-                self.ei_counter -= 1;
-                if (self.ei_counter == 0) {
-                    self.ime = true;
-                }
-            }
         },
     }
+    assert(self.bus.rd & self.bus.wr == 0);
 
     self.tcycle +%= 1;
 }
 
-fn decode(self: *SM83) void {
-    self.mcycle = 0;
-
-    if (self.bus.int.to_byte() & self.ie.to_byte() & 0x1F != 0) {
-        self.bus.halt = 0;
-    }
-
-    if (self.ime and self.service_interrupt()) return;
-
-    const table = if (self.registers.ir == 0xCB)
-        inst_table.cb_prefix
-    else
-        inst_table.no_prefix;
-    self.curr_inst = table[self.registers.ir];
-}
+// fn decode(self: *SM83) void {}
 
 const Interrupt = enum(u8) {
     vblank = 0x40,
@@ -311,22 +321,23 @@ const Interrupt = enum(u8) {
     joypad = 0x60,
 };
 
-fn service_interrupt(self: *SM83) bool {
-    inline for (@typeInfo(Interrupt).@"enum".fields) |intr| {
-        const intr_name = intr.name;
-        const is_interrupt_requested = @field(self.bus.int, intr_name) == 1;
-        const is_interrupt_enabled = @field(self.ie, intr_name) == 1;
-        if (is_interrupt_requested and is_interrupt_enabled) {
-            self.curr_inst = get_interrupt(@enumFromInt(intr.value));
-            @field(self.bus.int, intr_name) = 0;
-            self.ime = false;
-            return true;
-        }
-    }
-    return false;
+fn get_interrupt_index(self: *const SM83) u3 {
+    return @truncate(@ctz(self.@"if".to_byte() & self.ie.to_byte()));
 }
 
-fn get_interrupt(interrupt: Interrupt) Inst {
+fn has_pending_interrupt(self: *const SM83) bool {
+    return (self.@"if".to_byte() & self.ie.to_byte()) & 0x1F != 0;
+}
+
+fn service_interrupt(self: *SM83) void {
+    const interrupt_index = self.get_interrupt_index();
+    assert(interrupt_index < 5);
+    self.curr_inst = get_interrupt(interrupt_index);
+    self.@"if" = @bitCast(self.@"if".to_byte() & ~(@as(u8, 1) << interrupt_index));
+    self.ime = false;
+}
+
+fn get_interrupt(interrupt_index: u8) Inst {
     return .{
         .len = 5,
         .buf = .{
@@ -356,7 +367,7 @@ fn get_interrupt(interrupt: Interrupt) Inst {
                 .data = .wr_lsb_pc,
                 .idu = .sp_from_sp,
                 .alu = .none,
-                .misc = @enumFromInt(@intFromEnum(interrupt)),
+                .misc = @enumFromInt(0x40 | interrupt_index << 3),
             },
             .{
                 .addr = .pc,
@@ -453,7 +464,6 @@ fn apply_alu_op(self: *SM83, op: MCycle.AluOp) void {
             self.registers.l = self.add(self.registers.l, lsb(self.registers.sp));
             self.registers.flags.z = z_flag;
         },
-        .add_z_pcl => self.z = self.add(self.z, lsb(self.registers.pc)),
         .add_z_spl => self.z = self.add(self.z, lsb(self.registers.sp)),
         inline .bit_b_r,
         .bit_b_z,
@@ -485,10 +495,14 @@ fn apply_alu_op(self: *SM83, op: MCycle.AluOp) void {
         .daa => self.daa(),
         .dec_r => self.dec(reg8_xxrrrxxx),
         .inc_r => self.inc(reg8_xxrrrxxx),
+        .jr => self.registers.pc = @bitCast(@as(i16, @bitCast(self.registers.pc)) +% @as(i16, @as(i8, @bitCast(self.z)))),
         .ld_a_z => self.registers.a = self.z,
+        .add_spl_z => {
+            self.registers.l = self.add(self.z, lsb(self.registers.sp));
+            self.registers.flags.z = false;
+        },
         .ld_h_adc_sph_adj => {
-            const offset = self.z -% lsb(self.registers.sp);
-            const adj: u8 = if (offset & 0x80 == 0) 0x00 else 0xFF;
+            const adj: u8 = if (self.z & 0x80 == 0) 0x00 else 0xFF;
             self.registers.h = self.adc(msb(self.registers.sp), adj);
         },
         .ld_r_r => reg8_xxrrrxxx.* = reg8_xxxxxrrr.*,
@@ -548,14 +562,16 @@ fn apply_alu_op(self: *SM83, op: MCycle.AluOp) void {
             const operator = @field(SM83, iter.next().?);
             self.bus.dbus = operator(self, self.z);
         },
-        .wr_dec_z => self.bus.dbus = self.z -% 1,
-        .wr_inc_z => self.bus.dbus = self.z +% 1,
-        .wr_res_b_z => {
-            self.bus.dbus = self.res(self.z, triad2);
+        .wr_dec_z => {
+            self.dec(&self.z);
+            self.bus.dbus = self.z;
         },
-        .wr_set_b_z => {
-            self.bus.dbus = self.set(self.z, triad2);
+        .wr_inc_z => {
+            self.inc(&self.z);
+            self.bus.dbus = self.z;
         },
+        .wr_res_b_z => self.bus.dbus = self.res(self.z, triad2),
+        .wr_set_b_z => self.bus.dbus = self.set(self.z, triad2),
     }
 }
 fn apply_idu_op(self: *SM83, op: MCycle.IduOp) void {
@@ -576,15 +592,7 @@ fn apply_idu_op(self: *SM83, op: MCycle.IduOp) void {
             self.setwz(self.wz() +% 1);
         },
         .inc_hl_pc => self.registers.pc = self.registers.hl() +% 1,
-        .inc_wz_pc => self.registers.pc = self.wz() +% 1,
         .ld_sp_hl => self.registers.sp = self.registers.hl(),
-        .ld_w_adj_pch => {
-            const offset = self.z -% lsb(self.registers.pc);
-            const z_sign: u1 = @truncate(offset >> 7);
-            const carry: u1 = @intFromBool(self.registers.flags.c);
-            const adj = carry -% z_sign;
-            self.w = msb(self.registers.pc) +% adj;
-        },
         .sp_from_sp, .none => {},
     }
 }
@@ -598,13 +606,9 @@ fn apply_misc_op(self: *SM83, op: MCycle.MiscOp) void {
         .check_nz_3 => self.skip = if (!self.registers.flags.z) 0 else 3,
         .check_z_1 => self.skip = if (self.registers.flags.z) 0 else 1,
         .check_z_3 => self.skip = if (self.registers.flags.z) 0 else 3,
-        .ei => {
-            self.ei_counter = 2;
-        },
-        .di => {
-            self.ime = false;
-        },
-        .pc_from_addr => self.registers.pc = self.bus.abus,
+        .ei => self.ei_counter = 2,
+        .di => self.ime = false,
+        .pc_from_rst => self.registers.pc = self.registers.ir & 0b00111000,
         .pc_from_wz => self.registers.pc = self.wz(),
         .pc_from_wz_ime => {
             self.registers.pc = self.wz();
@@ -621,6 +625,9 @@ fn apply_misc_op(self: *SM83, op: MCycle.MiscOp) void {
         .pc_from_serial_irq,
         .pc_from_joypad_irq,
         => |irq| self.registers.pc = @intFromEnum(irq),
+        .prefix_cb => self.bus.prefix_cb = 1,
+        .halt => self.bus.halt = 1,
+        .stop => self.bus.halt = 1, // TODO proper STOP
         .none => {},
     }
 }
@@ -644,7 +651,7 @@ fn apply_data_op(self: *SM83, op: MCycle.Data) void {
         .wr_l => self.bus.dbus = self.registers.l,
         .wr_z => self.bus.dbus = self.z,
         .wr_lsb_af => self.bus.dbus = lsb(self.registers.af()),
-        .wr_lsb_bc => self.bus.dbus = lsb(self.registers.bc()), // TODO this is the same as wr_b
+        .wr_lsb_bc => self.bus.dbus = lsb(self.registers.bc()), // TODO this is the same as wr_b, same for the others
         .wr_lsb_de => self.bus.dbus = lsb(self.registers.de()),
         .wr_lsb_hl => self.bus.dbus = lsb(self.registers.hl()),
         .wr_lsb_pc => self.bus.dbus = lsb(self.registers.pc),
@@ -807,12 +814,12 @@ fn add(cpu: *SM83, reg: u8, operand: u8) u8 {
 
 fn adc(cpu: *SM83, reg: u8, operand: u8) u8 {
     const carry = @intFromBool(cpu.registers.flags.c);
-    const result: u16 = reg +% operand +% carry;
+    const result, const c = addWithOverflow3(reg, operand, carry);
     cpu.registers.flags = .{
         .z = result & 0xFF == 0,
         .n = false,
         .h = (reg & 0x0F) + (operand & 0x0F) + carry > 0x0F,
-        .c = result > 0xFF,
+        .c = c == 1,
     };
     return @truncate(result);
 }
@@ -830,12 +837,12 @@ fn sub(cpu: *SM83, reg: u8, operand: u8) u8 {
 
 fn sbc(cpu: *SM83, reg: u8, operand: u8) u8 {
     const carry = @intFromBool(cpu.registers.flags.c);
-    const result = reg -% operand -% carry;
+    const result, const c = subWithOverflow3(reg, operand, carry);
     cpu.registers.flags = .{
         .z = result == 0,
         .n = true,
         .h = (reg & 0x0F) < (operand & 0x0F) + carry,
-        .c = reg < @as(u16, operand) + carry,
+        .c = c == 1,
     };
     return result;
 }
@@ -1042,4 +1049,16 @@ fn half_carry_add(reg: u8, num: u8) u1 {
 
 fn half_carry_sub(reg: u8, num: u8) u1 {
     return @intFromBool(reg & 0xF < num & 0xF);
+}
+
+fn addWithOverflow3(a: u8, b: u8, c: u1) struct { u8, u1 } {
+    const add_a_b, const of1 = @addWithOverflow(a, b);
+    const result, const of2 = @addWithOverflow(add_a_b, c);
+    return .{ result, of1 + of2 };
+}
+
+fn subWithOverflow3(a: u8, b: u8, c: u1) struct { u8, u1 } {
+    const sub_a_b, const of1 = @subWithOverflow(a, b);
+    const result, const of2 = @subWithOverflow(sub_a_b, c);
+    return .{ result, of1 + of2 };
 }

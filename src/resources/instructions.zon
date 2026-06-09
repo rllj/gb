@@ -415,16 +415,16 @@
                     .misc_op = .none,
                 },
                 .{
-                    .addr = .pch,
+                    .addr = .pc,
                     .data = .alu,
-                    .idu_op = .ld_w_adj_pch,
-                    .alu_op = .add_z_pcl,
+                    .idu_op = .none,
+                    .alu_op = .jr,
                     .misc_op = .none,
                 },
                 .{
-                    .addr = .wz,
+                    .addr = .pc,
                     .data = .rd_ir,
-                    .idu_op = .inc_wz_pc,
+                    .idu_op = .inc_pc,
                     .alu_op = .none,
                     .misc_op = .none,
                 },
@@ -553,16 +553,16 @@
                     .misc_op = .check_nz_1,
                 },
                 .{
-                    .addr = .pch,
+                    .addr = .pc,
                     .data = .alu,
-                    .idu_op = .ld_w_adj_pch,
-                    .alu_op = .add_z_pcl,
+                    .idu_op = .none,
+                    .alu_op = .jr,
                     .misc_op = .none,
                 },
                 .{
-                    .addr = .wz,
+                    .addr = .pc,
                     .data = .rd_ir,
-                    .idu_op = .inc_wz_pc,
+                    .idu_op = .inc_pc,
                     .alu_op = .none,
                     .misc_op = .none,
                 },
@@ -698,16 +698,16 @@
                     .misc_op = .check_z_1,
                 },
                 .{
-                    .addr = .pch,
+                    .addr = .pc,
                     .data = .alu,
-                    .idu_op = .ld_w_adj_pch,
-                    .alu_op = .add_z_pcl,
+                    .idu_op = .none,
+                    .alu_op = .jr,
                     .misc_op = .none,
                 },
                 .{
-                    .addr = .wz,
+                    .addr = .pc,
                     .data = .rd_ir,
-                    .idu_op = .inc_wz_pc,
+                    .idu_op = .inc_pc,
                     .alu_op = .none,
                     .misc_op = .none,
                 },
@@ -836,16 +836,16 @@
                     .misc_op = .check_nc_1,
                 },
                 .{
-                    .addr = .pch,
+                    .addr = .pc,
                     .data = .alu,
-                    .idu_op = .ld_w_adj_pch,
-                    .alu_op = .add_z_pcl,
+                    .idu_op = .none,
+                    .alu_op = .jr,
                     .misc_op = .none,
                 },
                 .{
-                    .addr = .wz,
+                    .addr = .pc,
                     .data = .rd_ir,
-                    .idu_op = .inc_wz_pc,
+                    .idu_op = .inc_pc,
                     .alu_op = .none,
                     .misc_op = .none,
                 },
@@ -1016,16 +1016,16 @@
                     .misc_op = .check_c_1,
                 },
                 .{
-                    .addr = .pch,
+                    .addr = .pc,
                     .data = .alu,
-                    .idu_op = .ld_w_adj_pch,
-                    .alu_op = .add_z_pcl,
+                    .idu_op = .none,
+                    .alu_op = .jr,
                     .misc_op = .none,
                 },
                 .{
-                    .addr = .wz,
+                    .addr = .pc,
                     .data = .rd_ir,
-                    .idu_op = .inc_wz_pc,
+                    .idu_op = .inc_pc,
                     .alu_op = .none,
                     .misc_op = .none,
                 },
@@ -1876,7 +1876,18 @@
             },
         },
         // 0x76: HALT
-        .{ .mcycles = .{} },
+        // WARN: This isn't based on the Complete Technical Reference.
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .halt,
+                },
+            },
+        },
         // 0x77: LD (HL),A
         .{
             .mcycles = .{
@@ -3076,7 +3087,7 @@
                     .data = .wr_pcl,
                     .idu_op = .sp_from_sp,
                     .alu_op = .none,
-                    .misc_op = .pc_from_addr,
+                    .misc_op = .pc_from_rst,
                 },
                 .{
                     .addr = .pc,
@@ -3194,7 +3205,17 @@
             },
         },
         // 0xCB: CB op
-        .{ .mcycles = .{} },
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .prefix_cb,
+                },
+            },
+        },
         // 0xCC: CALL Z,nn
         .{
             .mcycles = .{
@@ -3330,7 +3351,7 @@
                     .data = .wr_pcl,
                     .idu_op = .sp_from_sp,
                     .alu_op = .none,
-                    .misc_op = .pc_from_addr,
+                    .misc_op = .pc_from_rst,
                 },
                 .{
                     .addr = .pc,
@@ -3564,7 +3585,7 @@
                     .data = .wr_pcl,
                     .idu_op = .sp_from_sp,
                     .alu_op = .none,
-                    .misc_op = .pc_from_addr,
+                    .misc_op = .pc_from_rst,
                 },
                 .{
                     .addr = .pc,
@@ -3773,7 +3794,7 @@
                     .data = .wr_pcl,
                     .idu_op = .sp_from_sp,
                     .alu_op = .none,
-                    .misc_op = .pc_from_addr,
+                    .misc_op = .pc_from_rst,
                 },
                 .{
                     .addr = .pc,
@@ -3933,7 +3954,7 @@
                     .data = .wr_pcl,
                     .idu_op = .sp_from_sp,
                     .alu_op = .none,
-                    .misc_op = .pc_from_addr,
+                    .misc_op = .pc_from_rst,
                 },
                 .{
                     .addr = .pc,
@@ -4069,7 +4090,7 @@
                     .data = .wr_pcl,
                     .idu_op = .sp_from_sp,
                     .alu_op = .none,
-                    .misc_op = .pc_from_addr,
+                    .misc_op = .pc_from_rst,
                 },
                 .{
                     .addr = .pc,
@@ -4239,7 +4260,7 @@
                     .data = .wr_pcl,
                     .idu_op = .sp_from_sp,
                     .alu_op = .none,
-                    .misc_op = .pc_from_addr,
+                    .misc_op = .pc_from_rst,
                 },
                 .{
                     .addr = .pc,
@@ -4264,7 +4285,7 @@
                     .addr = .zero,
                     .data = .none,
                     .idu_op = .none,
-                    .alu_op = .add_z_spl,
+                    .alu_op = .add_spl_z,
                     .misc_op = .none,
                 },
                 .{
@@ -4385,7 +4406,7 @@
                     .data = .wr_pcl,
                     .idu_op = .sp_from_sp,
                     .alu_op = .none,
-                    .misc_op = .pc_from_addr,
+                    .misc_op = .pc_from_rst,
                 },
                 .{
                     .addr = .pc,
@@ -4405,13 +4426,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rlc_r,
                     .misc_op = .none,
                 },
@@ -4420,13 +4434,6 @@
         // 0xCB01: RLC C
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4443,13 +4450,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rlc_r,
                     .misc_op = .none,
                 },
@@ -4458,13 +4458,6 @@
         // 0xCB03: RLC E
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4481,13 +4474,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rlc_r,
                     .misc_op = .none,
                 },
@@ -4500,13 +4486,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rlc_r,
                     .misc_op = .none,
                 },
@@ -4515,13 +4494,6 @@
         // 0xCB06: RLC (HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -4552,13 +4524,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rlc_r,
                     .misc_op = .none,
                 },
@@ -4567,13 +4532,6 @@
         // 0xCB08: RRC B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4590,13 +4548,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rrc_r,
                     .misc_op = .none,
                 },
@@ -4605,13 +4556,6 @@
         // 0xCB0A: RRC D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4628,13 +4572,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rrc_r,
                     .misc_op = .none,
                 },
@@ -4643,13 +4580,6 @@
         // 0xCB0C: RRC H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4666,13 +4596,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rrc_r,
                     .misc_op = .none,
                 },
@@ -4681,13 +4604,6 @@
         // 0xCB0E: RRC (HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -4718,13 +4634,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rrc_r,
                     .misc_op = .none,
                 },
@@ -4733,13 +4642,6 @@
         // 0xCB10: RL B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4756,13 +4658,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rl_r,
                     .misc_op = .none,
                 },
@@ -4771,13 +4666,6 @@
         // 0xCB12: RL D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4794,13 +4682,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rl_r,
                     .misc_op = .none,
                 },
@@ -4809,13 +4690,6 @@
         // 0xCB14: RL H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4832,13 +4706,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rl_r,
                     .misc_op = .none,
                 },
@@ -4847,13 +4714,6 @@
         // 0xCB16: RL (HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -4884,13 +4744,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rl_r,
                     .misc_op = .none,
                 },
@@ -4899,13 +4752,6 @@
         // 0xCB18: RR B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4922,13 +4768,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rr_r,
                     .misc_op = .none,
                 },
@@ -4937,13 +4776,6 @@
         // 0xCB1A: RR D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4960,13 +4792,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rr_r,
                     .misc_op = .none,
                 },
@@ -4975,13 +4800,6 @@
         // 0xCB1C: RR H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -4998,13 +4816,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rr_r,
                     .misc_op = .none,
                 },
@@ -5013,13 +4824,6 @@
         // 0xCB1E: RR (HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -5050,13 +4854,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .rr_r,
                     .misc_op = .none,
                 },
@@ -5065,13 +4862,6 @@
         // 0xCB20: SLA B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5088,13 +4878,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .sla_r,
                     .misc_op = .none,
                 },
@@ -5103,13 +4886,6 @@
         // 0xCB22: SLA D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5126,13 +4902,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .sla_r,
                     .misc_op = .none,
                 },
@@ -5141,13 +4910,6 @@
         // 0xCB24: SLA H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5164,13 +4926,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .sla_r,
                     .misc_op = .none,
                 },
@@ -5179,13 +4934,6 @@
         // 0xCB26: SLA (HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -5216,13 +4964,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .sla_r,
                     .misc_op = .none,
                 },
@@ -5231,13 +4972,6 @@
         // 0xCB28: SRA B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5254,13 +4988,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .sra_r,
                     .misc_op = .none,
                 },
@@ -5269,13 +4996,6 @@
         // 0xCB2A: SRA D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5292,13 +5012,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .sra_r,
                     .misc_op = .none,
                 },
@@ -5307,13 +5020,6 @@
         // 0xCB2C: SRA H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5330,13 +5036,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .sra_r,
                     .misc_op = .none,
                 },
@@ -5345,13 +5044,6 @@
         // 0xCB2E: SRA (HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -5382,13 +5074,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .sra_r,
                     .misc_op = .none,
                 },
@@ -5397,13 +5082,6 @@
         // 0xCB30: SWAP B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5420,13 +5098,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .swap_r,
                     .misc_op = .none,
                 },
@@ -5435,13 +5106,6 @@
         // 0xCB32: SWAP D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5458,13 +5122,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .swap_r,
                     .misc_op = .none,
                 },
@@ -5473,13 +5130,6 @@
         // 0xCB34: SWAP H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5496,13 +5146,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .swap_r,
                     .misc_op = .none,
                 },
@@ -5511,13 +5154,6 @@
         // 0xCB36: SWAP (HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -5548,13 +5184,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .swap_r,
                     .misc_op = .none,
                 },
@@ -5563,13 +5192,6 @@
         // 0xCB38: SRL B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5586,13 +5208,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .srl_r,
                     .misc_op = .none,
                 },
@@ -5601,13 +5216,6 @@
         // 0xCB3A: SRL D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5624,13 +5232,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .srl_r,
                     .misc_op = .none,
                 },
@@ -5639,13 +5240,6 @@
         // 0xCB3C: SRL H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5662,13 +5256,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .srl_r,
                     .misc_op = .none,
                 },
@@ -5677,13 +5264,6 @@
         // 0xCB3E: SRL (HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -5714,13 +5294,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .srl_r,
                     .misc_op = .none,
                 },
@@ -5729,13 +5302,6 @@
         // 0xCB40: BIT 0,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5752,13 +5318,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -5767,13 +5326,6 @@
         // 0xCB42: BIT 0,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5790,13 +5342,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -5805,13 +5350,6 @@
         // 0xCB44: BIT 0,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5828,13 +5366,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -5843,13 +5374,6 @@
         // 0xCB46: BIT 0,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -5873,13 +5397,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -5888,13 +5405,6 @@
         // 0xCB48: BIT 1,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5911,13 +5421,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -5926,13 +5429,6 @@
         // 0xCB4A: BIT 1,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5949,13 +5445,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -5964,13 +5453,6 @@
         // 0xCB4C: BIT 1,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -5987,13 +5469,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6002,13 +5477,6 @@
         // 0xCB4E: BIT 1,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -6032,13 +5500,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6047,13 +5508,6 @@
         // 0xCB50: BIT 2,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6070,13 +5524,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6085,13 +5532,6 @@
         // 0xCB52: BIT 2,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6108,13 +5548,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6123,13 +5556,6 @@
         // 0xCB54: BIT 2,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6146,13 +5572,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6161,13 +5580,6 @@
         // 0xCB56: BIT 2,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -6191,13 +5603,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6206,13 +5611,6 @@
         // 0xCB58: BIT 3,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6229,13 +5627,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6244,13 +5635,6 @@
         // 0xCB5A: BIT 3,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6267,13 +5651,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6282,13 +5659,6 @@
         // 0xCB5C: BIT 3,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6305,13 +5675,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6320,13 +5683,6 @@
         // 0xCB5E: BIT 3,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -6350,13 +5706,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6365,13 +5714,6 @@
         // 0xCB60: BIT 4,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6388,13 +5730,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6403,13 +5738,6 @@
         // 0xCB62: BIT 4,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6426,13 +5754,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6441,13 +5762,6 @@
         // 0xCB64: BIT 4,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6464,13 +5778,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6479,13 +5786,6 @@
         // 0xCB66: BIT 4,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -6509,13 +5809,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6524,13 +5817,6 @@
         // 0xCB68: BIT 5,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6547,13 +5833,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6562,13 +5841,6 @@
         // 0xCB6A: BIT 5,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6585,13 +5857,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6600,13 +5865,6 @@
         // 0xCB6C: BIT 5,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6623,13 +5881,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6638,13 +5889,6 @@
         // 0xCB6E: BIT 5,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -6668,13 +5912,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6683,13 +5920,6 @@
         // 0xCB70: BIT 6,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6706,13 +5936,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6721,13 +5944,6 @@
         // 0xCB72: BIT 6,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6744,13 +5960,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6759,13 +5968,6 @@
         // 0xCB74: BIT 6,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6782,13 +5984,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6797,13 +5992,6 @@
         // 0xCB76: BIT 6,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -6827,13 +6015,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6842,13 +6023,6 @@
         // 0xCB78: BIT 7,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6865,13 +6039,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6880,13 +6047,6 @@
         // 0xCB7A: BIT 7,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6903,13 +6063,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6918,13 +6071,6 @@
         // 0xCB7C: BIT 7,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -6941,13 +6087,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -6956,13 +6095,6 @@
         // 0xCB7E: BIT 7,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -6986,13 +6118,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .bit_b_r,
                     .misc_op = .none,
                 },
@@ -7001,13 +6126,6 @@
         // 0xCB80: RES 0,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7024,13 +6142,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7039,13 +6150,6 @@
         // 0xCB82: RES 0,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7062,13 +6166,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7077,13 +6174,6 @@
         // 0xCB84: RES 0,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7100,13 +6190,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7115,13 +6198,6 @@
         // 0xCB86: RES 0,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -7152,13 +6228,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7167,13 +6236,6 @@
         // 0xCB88: RES 1,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7190,13 +6252,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7205,13 +6260,6 @@
         // 0xCB8A: RES 1,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7228,13 +6276,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7243,13 +6284,6 @@
         // 0xCB8C: RES 1,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7266,13 +6300,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7281,13 +6308,6 @@
         // 0xCB8E: RES 1,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -7318,13 +6338,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7333,13 +6346,6 @@
         // 0xCB90: RES 2,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7356,13 +6362,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7371,13 +6370,6 @@
         // 0xCB92: RES 2,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7394,13 +6386,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7409,13 +6394,6 @@
         // 0xCB94: RES 2,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7432,13 +6410,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7447,13 +6418,6 @@
         // 0xCB96: RES 2,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -7484,13 +6448,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7499,13 +6456,6 @@
         // 0xCB98: RES 3,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7522,13 +6472,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7537,13 +6480,6 @@
         // 0xCB9A: RES 3,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7560,13 +6496,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7575,13 +6504,6 @@
         // 0xCB9C: RES 3,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7598,13 +6520,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7613,13 +6528,6 @@
         // 0xCB9E: RES 3,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -7650,13 +6558,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7665,13 +6566,6 @@
         // 0xCBA0: RES 4,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7688,13 +6582,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7703,13 +6590,6 @@
         // 0xCBA2: RES 4,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7726,13 +6606,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7741,13 +6614,6 @@
         // 0xCBA4: RES 4,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7764,13 +6630,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7779,13 +6638,6 @@
         // 0xCBA6: RES 4,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -7816,13 +6668,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7831,13 +6676,6 @@
         // 0xCBA8: RES 5,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7854,13 +6692,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7869,13 +6700,6 @@
         // 0xCBAA: RES 5,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7892,13 +6716,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7907,13 +6724,6 @@
         // 0xCBAC: RES 5,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -7930,13 +6740,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7945,13 +6748,6 @@
         // 0xCBAE: RES 5,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -7982,13 +6778,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -7997,13 +6786,6 @@
         // 0xCBB0: RES 6,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8020,13 +6802,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -8035,13 +6810,6 @@
         // 0xCBB2: RES 6,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8058,13 +6826,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -8073,13 +6834,6 @@
         // 0xCBB4: RES 6,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8096,13 +6850,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -8111,13 +6858,6 @@
         // 0xCBB6: RES 6,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -8148,13 +6888,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -8163,13 +6896,6 @@
         // 0xCBB8: RES 7,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8186,13 +6912,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -8201,13 +6920,6 @@
         // 0xCBBA: RES 7,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8224,13 +6936,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -8239,13 +6944,6 @@
         // 0xCBBC: RES 7,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8262,13 +6960,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -8277,13 +6968,6 @@
         // 0xCBBE: RES 7,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -8314,13 +6998,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .res_b_r,
                     .misc_op = .none,
                 },
@@ -8329,13 +7006,6 @@
         // 0xCBC0: SET 0,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8352,13 +7022,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8367,13 +7030,6 @@
         // 0xCBC2: SET 0,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8390,13 +7046,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8405,13 +7054,6 @@
         // 0xCBC4: SET 0,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8428,13 +7070,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8443,13 +7078,6 @@
         // 0xCBC6: SET 0,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -8480,13 +7108,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8495,13 +7116,6 @@
         // 0xCBC8: SET 1,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8518,13 +7132,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8533,13 +7140,6 @@
         // 0xCBCA: SET 1,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8556,13 +7156,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8571,13 +7164,6 @@
         // 0xCBCC: SET 1,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8594,13 +7180,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8609,13 +7188,6 @@
         // 0xCBCE: SET 1,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -8646,13 +7218,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8661,13 +7226,6 @@
         // 0xCBD0: SET 2,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8684,13 +7242,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8699,13 +7250,6 @@
         // 0xCBD2: SET 2,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8722,13 +7266,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8737,13 +7274,6 @@
         // 0xCBD4: SET 2,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8760,13 +7290,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8775,13 +7298,6 @@
         // 0xCBD6: SET 2,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -8812,13 +7328,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8827,13 +7336,6 @@
         // 0xCBD8: SET 3,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8850,13 +7352,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8865,13 +7360,6 @@
         // 0xCBDA: SET 3,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8888,13 +7376,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8903,13 +7384,6 @@
         // 0xCBDC: SET 3,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -8926,13 +7400,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8941,13 +7408,6 @@
         // 0xCBDE: SET 3,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -8978,13 +7438,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -8993,13 +7446,6 @@
         // 0xCBE0: SET 4,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9016,13 +7462,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9031,13 +7470,6 @@
         // 0xCBE2: SET 4,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9054,13 +7486,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9069,13 +7494,6 @@
         // 0xCBE4: SET 4,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9092,13 +7510,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9107,13 +7518,6 @@
         // 0xCBE6: SET 4,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -9144,13 +7548,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9159,13 +7556,6 @@
         // 0xCBE8: SET 5,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9182,13 +7572,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9197,13 +7580,6 @@
         // 0xCBEA: SET 5,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9220,13 +7596,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9235,13 +7604,6 @@
         // 0xCBEC: SET 5,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9258,13 +7620,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9273,13 +7628,6 @@
         // 0xCBEE: SET 5,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -9310,13 +7658,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9325,13 +7666,6 @@
         // 0xCBF0: SET 6,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9348,13 +7682,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9363,13 +7690,6 @@
         // 0xCBF2: SET 6,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9386,13 +7706,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9401,13 +7714,6 @@
         // 0xCBF4: SET 6,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9424,13 +7730,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9439,13 +7738,6 @@
         // 0xCBF6: SET 6,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -9476,13 +7768,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9491,13 +7776,6 @@
         // 0xCBF8: SET 7,B
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9514,13 +7792,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9529,13 +7800,6 @@
         // 0xCBFA: SET 7,D
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9552,13 +7816,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9567,13 +7824,6 @@
         // 0xCBFC: SET 7,H
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,
@@ -9590,13 +7840,6 @@
                     .addr = .pc,
                     .data = .rd_ir,
                     .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
                     .alu_op = .set_b_r,
                     .misc_op = .none,
                 },
@@ -9605,13 +7848,6 @@
         // 0xCBFE: SET 7,(HL)
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .hl,
                     .data = .rd_z,
@@ -9638,13 +7874,6 @@
         // 0xCBFF: SET 7,A
         .{
             .mcycles = .{
-                .{
-                    .addr = .pc,
-                    .data = .rd_ir,
-                    .idu_op = .inc_pc,
-                    .alu_op = .none,
-                    .misc_op = .none,
-                },
                 .{
                     .addr = .pc,
                     .data = .rd_ir,

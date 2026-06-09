@@ -117,12 +117,14 @@ pub fn tick_tcycle(self: *GB) void {
 
     self.handle_buses(&self.sm83.bus, ppu_bus, timer_bus);
 
-    if (self.oam_transfer_cycle != 0) {
-        const oam_addr: u16 = 160 - self.oam_transfer_cycle;
-        const source: u16 = @as(u16, self.memory[PPU.DMA]) << 8 | oam_addr;
-        const data = if (source < 0x8000) self.cartridge.read(source) else self.memory[source];
-        self.ppu.oam[oam_addr] = data;
-        self.oam_transfer_cycle -= 1;
+    if (self.cycles % 4 == 0) {
+        if (self.oam_transfer_cycle != 0) {
+            const oam_addr: u16 = 160 - self.oam_transfer_cycle;
+            const source: u16 = @as(u16, self.memory[PPU.DMA]) << 8 | oam_addr;
+            const data = if (source < 0x8000) self.cartridge.read(source) else self.memory[source];
+            self.ppu.oam[oam_addr] = data;
+            self.oam_transfer_cycle -= 1;
+        }
     }
     self.cycles +%= 1;
 }
@@ -364,11 +366,11 @@ fn read_io(self: *GB, addr: u16) u8 {
 
 fn read_if(self: *GB) u8 {
     if (self.oam_transfer_cycle != 0) return 0xFF;
-    return @as(u8, @bitCast(self.sm83.@"if"));
+    return @as(u8, @bitCast(self.sm83.@"if")) | 0xE0;
 }
 
 fn read_ie(self: *GB) u8 {
-    return @as(u8, @bitCast(self.sm83.ie));
+    return @as(u8, @bitCast(self.sm83.ie)) | 0xE0;
 }
 
 fn is_writing_to_tima(self: *const GB) bool {

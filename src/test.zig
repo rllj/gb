@@ -119,7 +119,7 @@ fn run_test_rom_file(
     const clock: Io.Clock = .awake;
     const start = Io.Clock.now(clock, io);
     while (start.untilNow(io, clock).toSeconds() < PER_TEST_TIMEOUT_SECONDS) {
-        gb.tick_mcycle();
+        gb.tick_tcycle();
 
         if (is_failure(gb.sm83.registers)) return .Failure;
         if (is_success(gb.sm83.registers)) return .Success;

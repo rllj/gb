@@ -88,30 +88,30 @@ pub fn deinit(self: *GB, allocator: Allocator) void {
 
 pub fn tick_tcycle(self: *GB) void {
     self.sm83.tick_tcycle();
-    {
-        if (self.sm83.mcycle == self.sm83.curr_inst.len and self.sm83.bus.prefix_cb == 0 and self.memory[BANK] & 1 == 1) {
-            const pc = self.sm83.registers.pc;
-            std.debug.print(
-                "A:{X:0>2} F:{X:0>2} B:{X:0>2} C:{X:0>2} D:{X:0>2} E:{X:0>2} H:{X:0>2} L:{X:0>2} SP:{X:0>4} PC:{X:0>4} PCMEM:{X:0>2},{X:0>2},{X:0>2},{X:0>2}\n",
-                .{
-                    self.sm83.registers.a,
-                    @as(u8, @bitCast(self.sm83.registers.flags)),
-                    self.sm83.registers.b,
-                    self.sm83.registers.c,
-                    self.sm83.registers.d,
-                    self.sm83.registers.e,
-                    self.sm83.registers.h,
-                    self.sm83.registers.l,
-                    self.sm83.registers.sp,
-                    pc - 1,
-                    self.read_mem(pc - 1),
-                    self.read_mem(pc + 0),
-                    self.read_mem(pc + 1),
-                    self.read_mem(pc + 2),
-                },
-            );
-        }
-    }
+    // {
+    //     if (self.sm83.mcycle == self.sm83.curr_inst.len and self.sm83.bus.prefix_cb == 0 and self.memory[BANK] & 1 == 1) {
+    //         const pc = self.sm83.registers.pc;
+    //         std.debug.print(
+    //             "A:{X:0>2} F:{X:0>2} B:{X:0>2} C:{X:0>2} D:{X:0>2} E:{X:0>2} H:{X:0>2} L:{X:0>2} SP:{X:0>4} PC:{X:0>4} PCMEM:{X:0>2},{X:0>2},{X:0>2},{X:0>2}\n",
+    //             .{
+    //                 self.sm83.registers.a,
+    //                 @as(u8, @bitCast(self.sm83.registers.flags)),
+    //                 self.sm83.registers.b,
+    //                 self.sm83.registers.c,
+    //                 self.sm83.registers.d,
+    //                 self.sm83.registers.e,
+    //                 self.sm83.registers.h,
+    //                 self.sm83.registers.l,
+    //                 self.sm83.registers.sp,
+    //                 pc - 1,
+    //                 self.read_mem(pc - 1),
+    //                 self.read_mem(pc + 0),
+    //                 self.read_mem(pc + 1),
+    //                 self.read_mem(pc + 2),
+    //             },
+    //         );
+    //     }
+    // }
     const ppu_bus = self.ppu.dot();
     const timer_bus = self.timer.tick(self.is_writing_to_tima());
 
@@ -304,7 +304,7 @@ fn read_io(self: *GB, addr: u16) u8 {
         PPU.STAT => @bitCast(self.ppu.stat),
         PPU.SCY => self.ppu.scy,
         PPU.SCX => self.ppu.scx,
-        PPU.LY => 0x90,
+        PPU.LY => self.ppu.ly,
         PPU.LYC => self.ppu.lyc,
         PPU.BGP => @bitCast(self.ppu.bgp),
         PPU.OBP0 => @bitCast(self.ppu.obp0),

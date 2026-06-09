@@ -82,6 +82,43 @@ const MCycle = struct {
         wr_sph,
         wr_spl,
         wr_z,
+
+        fn is_read(self: Data) bool {
+            return switch (self) {
+                .rd_ir, .rd_z, .rd_w => true,
+                else => false,
+            };
+        }
+
+        fn is_write(self: Data) bool {
+            return switch (self) {
+                .wr_a,
+                .wr_b,
+                .wr_c,
+                .wr_d,
+                .wr_e,
+                .wr_h,
+                .wr_l,
+                .wr_z,
+                .wr_alu,
+                .wr_lsb_af,
+                .wr_lsb_bc,
+                .wr_lsb_de,
+                .wr_lsb_hl,
+                .wr_lsb_pc,
+                .wr_msb_af,
+                .wr_msb_bc,
+                .wr_msb_de,
+                .wr_msb_hl,
+                .wr_msb_pc,
+                .wr_pch,
+                .wr_pcl,
+                .wr_sph,
+                .wr_spl,
+                => true,
+                else => false,
+            };
+        }
     };
     const IduOp = enum {
         dec_bc,
@@ -101,6 +138,8 @@ const MCycle = struct {
         none,
     };
     const AluOp = enum {
+        @"ld_h_sph+adj+c",
+        @"ld_l_spl+z",
         adc_a_r,
         adc_a_z,
         adc_h_b,
@@ -113,7 +152,6 @@ const MCycle = struct {
         add_l_e,
         add_l_l,
         add_l_lsb_sp,
-        add_spl_z,
         add_z_spl,
         and_a_r,
         and_a_z,
@@ -128,7 +166,6 @@ const MCycle = struct {
         inc_r,
         jr,
         ld_a_z,
-        ld_h_adc_sph_adj,
         ld_r_r,
         ld_r_z,
         ld_w_adc_sph_adj,
@@ -254,38 +291,15 @@ pub const IRMask = packed struct(u8) {
 };
 
 pub fn tick_tcycle(self: *SM83) void {
-    blk: {
-        if (self.mcycle == self.curr_inst.len) {
-            if (self.ei_counter > 0) {
-                self.ei_counter -= 1;
-                if (self.ei_counter == 0) {
-                    self.ime = true;
-                }
-            }
-
-            if (self.bus.halt == 1) {
-                if (self.has_pending_interrupt()) {
-                    self.mcycle = 0;
-                    self.bus.halt = 0;
-                    if (self.ime) {
-                        self.service_interrupt();
-                        break :blk;
-                    } else self.registers.pc -= 1;
-                } else return;
-            }
-
-            self.mcycle = 0;
-            if (self.ime and self.has_pending_interrupt()) {
-                self.service_interrupt();
-            } else {
-                if (self.bus.prefix_cb == 1) {
-                    self.curr_inst = inst_table.cb_prefix[self.registers.ir];
-                    self.bus.prefix_cb = 0;
-                } else {
-                    self.curr_inst = inst_table.no_prefix[self.registers.ir];
-                }
+    if (self.mcycle == self.curr_inst.len) {
+        if (self.ei_counter > 0) {
+            self.ei_counter -= 1;
+            if (self.ei_counter == 0) {
+                self.ime = true;
             }
         }
+        if (self.bus.halt == 1 and !self.has_pending_interrupt()) return;
+        self.decode();
     }
 
     const mcycle = self.curr_inst.buf[self.mcycle];
@@ -293,7 +307,7 @@ pub fn tick_tcycle(self: *SM83) void {
         0 => self.apply_addr_op(mcycle.addr),
         1 => self.apply_alu_op(mcycle.alu),
         2 => {
-            if (mem.eql(u8, @tagName(mcycle.data)[0..2], "rd")) {
+            if (mcycle.data.is_read()) {
                 self.bus.mreq = 1;
                 self.bus.rd = 1;
             }
@@ -311,7 +325,26 @@ pub fn tick_tcycle(self: *SM83) void {
     self.tcycle +%= 1;
 }
 
-// fn decode(self: *SM83) void {}
+fn decode(self: *SM83) void {
+    self.mcycle = 0;
+
+    if (self.has_pending_interrupt()) {
+        if (self.ime) {
+            self.bus.halt = 0;
+            return self.service_interrupt();
+        }
+        if (self.bus.halt == 1) {
+            self.bus.halt = 0;
+            self.registers.pc -%= 1; // HALT bug
+        }
+    }
+    if (self.bus.prefix_cb == 1) {
+        self.curr_inst = inst_table.cb_prefix[self.registers.ir];
+        self.bus.prefix_cb = 0;
+    } else {
+        self.curr_inst = inst_table.no_prefix[self.registers.ir];
+    }
+}
 
 const Interrupt = enum(u8) {
     vblank = 0x40,
@@ -464,7 +497,6 @@ fn apply_alu_op(self: *SM83, op: MCycle.AluOp) void {
             self.registers.l = self.add(self.registers.l, lsb(self.registers.sp));
             self.registers.flags.z = z_flag;
         },
-        .add_z_spl => self.z = self.add(self.z, lsb(self.registers.sp)),
         inline .bit_b_r,
         .bit_b_z,
         .res_b_r,
@@ -497,21 +529,31 @@ fn apply_alu_op(self: *SM83, op: MCycle.AluOp) void {
         .inc_r => self.inc(reg8_xxrrrxxx),
         .jr => self.registers.pc = @bitCast(@as(i16, @bitCast(self.registers.pc)) +% @as(i16, @as(i8, @bitCast(self.z)))),
         .ld_a_z => self.registers.a = self.z,
-        .add_spl_z => {
-            self.registers.l = self.add(self.z, lsb(self.registers.sp));
+        .@"ld_h_sph+adj+c" => self.registers.h = self.adc_sph_adj(),
+        .@"ld_l_spl+z" => {
+            self.registers.l = self.add(lsb(self.registers.sp), self.z);
             self.registers.flags.z = false;
         },
-        .ld_h_adc_sph_adj => {
-            const adj: u8 = if (self.z & 0x80 == 0) 0x00 else 0xFF;
-            self.registers.h = self.adc(msb(self.registers.sp), adj);
+        // HACK: The following two operations are have a workaround to use the
+        // `W`-register to store the signed operand. This is because, according
+        // to Gekkio's complete technical reference (on which my CPU is directly
+        // built), the lower byte of SPL is added to Z, modifying it. This means
+        // that the sign extension in the next M-cycle is wrong.
+        .add_z_spl => {
+            self.w = self.z;
+            self.z = self.add(lsb(self.registers.sp), self.z);
+            self.registers.flags.z = false;
+        },
+        .ld_w_adc_sph_adj => {
+            const adj: u8 = if (self.w & 0x80 == 0) 0x00 else 0xFF;
+            self.w = addWithOverflow3(
+                msb(self.registers.sp),
+                adj,
+                @intFromBool(self.registers.flags.c),
+            ).@"0";
         },
         .ld_r_r => reg8_xxrrrxxx.* = reg8_xxxxxrrr.*,
         .ld_r_z => reg8_xxrrrxxx.* = self.z,
-        .ld_w_adc_sph_adj => {
-            const offset = self.z -% lsb(self.registers.sp);
-            const adj: u8 = if (offset & 0x80 == 0) 0x00 else 0xFF;
-            self.w = self.adc(msb(self.registers.sp), adj);
-        },
         .none => {},
         .rla => {
             self.registers.a = self.rl(self.registers.a);
@@ -632,7 +674,7 @@ fn apply_misc_op(self: *SM83, op: MCycle.MiscOp) void {
     }
 }
 fn apply_data_op(self: *SM83, op: MCycle.Data) void {
-    if (mem.eql(u8, @tagName(op)[0..2], "wr")) {
+    if (op.is_write()) {
         self.bus.mreq = 1;
         self.bus.wr = 1;
     }
@@ -1049,6 +1091,15 @@ fn half_carry_add(reg: u8, num: u8) u1 {
 
 fn half_carry_sub(reg: u8, num: u8) u1 {
     return @intFromBool(reg & 0xF < num & 0xF);
+}
+
+fn adc_sph_adj(self: *const SM83) u8 {
+    const adj: u8 = if (self.z & 0x80 == 0) 0x00 else 0xFF;
+    return addWithOverflow3(
+        msb(self.registers.sp),
+        adj,
+        @intFromBool(self.registers.flags.c),
+    ).@"0";
 }
 
 fn addWithOverflow3(a: u8, b: u8, c: u1) struct { u8, u1 } {

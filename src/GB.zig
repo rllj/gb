@@ -20,11 +20,13 @@ ppu: PPU,
 bus: Bus,
 memory: []u8,
 timer: Timer,
-timer_events: Timer.Bus = .{},
-oam_transfer_cycle: u8,
 cycles: usize = 0,
 buttons: Buttons = .{},
 cartridge: Cartridge,
+
+oam_dma_start_address: u16 = 0xFFFF,
+oam_transfer_cycle: u8,
+begin_oam_dma: bool = false,
 
 joyp: Joypad = @bitCast(@as(u8, 0xCF)),
 
@@ -88,20 +90,27 @@ pub fn deinit(self: *GB, allocator: Allocator) void {
 
 pub fn tick_tcycle(self: *GB) void {
     self.sm83.tick_tcycle();
+    if (self.sm83.mcycle == self.sm83.curr_inst.len and self.begin_oam_dma) {
+        self.oam_transfer_cycle = 160;
+        self.begin_oam_dma = false;
+    }
+    if (self.cycles % 4 == 0 and self.oam_transfer_cycle != 0) {
+        const oam_addr: u16 = 160 - self.oam_transfer_cycle;
+        const source: u16 = self.oam_dma_start_address << 8 | oam_addr;
+        const data = if (source < 0x8000) self.cartridge.read(source) else self.memory[source];
+        self.ppu.oam[oam_addr] = data;
+        self.oam_transfer_cycle -= 1;
+
+        if (self.oam_transfer_cycle == 0) {
+            self.oam_dma_start_address = self.memory[PPU.DMA];
+        }
+    }
+
     const ppu_bus = self.ppu.dot();
     const timer_bus = self.timer.tick(self.is_writing_to_tima());
 
     self.handle_buses(&self.sm83.bus, ppu_bus, timer_bus);
 
-    if (self.cycles % 4 == 0) {
-        if (self.oam_transfer_cycle != 0) {
-            const oam_addr: u16 = 160 - self.oam_transfer_cycle;
-            const source: u16 = @as(u16, self.memory[PPU.DMA]) << 8 | oam_addr;
-            const data = if (source < 0x8000) self.cartridge.read(source) else self.memory[source];
-            self.ppu.oam[oam_addr] = data;
-            self.oam_transfer_cycle -= 1;
-        }
-    }
     self.cycles +%= 1;
 }
 
@@ -176,7 +185,7 @@ fn write_oam(self: *GB, addr: u16, data: u8) void {
 }
 
 fn write_io(self: *GB, addr: u16, data: u8) void {
-    if (self.oam_transfer_cycle != 0) return;
+    if (self.oam_transfer_cycle != 0 and addr != PPU.DMA) return;
     if (addr == SERIAL_TRANSFER) {
         std.debug.print("{c}", .{data});
     }
@@ -196,8 +205,11 @@ fn write_io(self: *GB, addr: u16, data: u8) void {
         PPU.LY => {},
         PPU.LYC => self.ppu.lyc = data,
         PPU.DMA => {
-            self.oam_transfer_cycle = 160;
             self.memory[addr] = data;
+            if (self.oam_transfer_cycle == 0) {
+                self.oam_dma_start_address = data;
+                self.begin_oam_dma = true;
+            }
         },
         PPU.BGP => self.ppu.bgp = @bitCast(data),
         PPU.OBP0 => self.ppu.obp0 = @bitCast(data),
@@ -271,7 +283,7 @@ fn read_oam(self: *GB, addr: u16) u8 {
 }
 
 fn read_io(self: *GB, addr: u16) u8 {
-    if (self.oam_transfer_cycle != 0) return 0xFF;
+    if (self.oam_transfer_cycle != 0 and addr != PPU.DMA) return 0xFF;
     return switch (addr) {
         Timer.SYSCLK_LO => self.timer.sysclk_lo,
         Timer.DIV => self.timer.div,
@@ -289,6 +301,7 @@ fn read_io(self: *GB, addr: u16) u8 {
         PPU.OBP1 => @bitCast(self.ppu.obp1),
         PPU.WY => self.ppu.wy,
         PPU.WX => self.ppu.wx,
+        PPU.DMA => self.memory[addr],
         JOYP => blk: {
             const buttons_sel: bool = self.joyp.buttons == 0;
             const dpad_sel: bool = self.joyp.dpad == 0;

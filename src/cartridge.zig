@@ -36,7 +36,10 @@ pub const Cartridge = union(enum) {
                 .num_rom_banks = @as(u9, 2) << @truncate(header.rom_size),
                 .num_ram_banks = num_ram_banks,
             } },
-            else => return error.InvalidCartridgeType,
+            else => {
+                std.debug.print("Invalid cartridge type '{s}'\n", .{@tagName(header.cart_type)});
+                return error.InvalidCartridgeType;
+            },
         };
     }
 

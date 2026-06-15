@@ -49,7 +49,7 @@ pub fn main(init: std.process.Init) !void {
 
     var gb: GB = try .init(arena, cartridge);
 
-    var fps_capper = sdl3.extras.FramerateCapper(f32){ .mode = .{ .limited = 60 } };
+    var fps_capper = sdl3.extras.FramerateCapper(f32){ .mode = .unlimited };
 
     var quit = false;
     while (!quit) {

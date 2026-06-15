@@ -284,7 +284,17 @@
             },
         },
         // 0x10: STOP
-        .{ .mcycles = .{} },
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .stop,
+                },
+            },
+        },
         // 0x11: LD DE,nn
         .{
             .mcycles = .{
@@ -3461,11 +3471,20 @@
                 },
             },
         },
-        // 0xD3: -
-        .{ .mcycles = .{} },
+        // 0xD3: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
         // 0xD4: CALL NC,nn
         .{
-            .cond = .{ .cc = 3 },
             .mcycles = .{
                 .{
                     .addr = .pc,
@@ -3702,8 +3721,18 @@
                 },
             },
         },
-        // 0xDB: -
-        .{ .mcycles = .{} },
+        // 0xDB: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
         // 0xDC: CALL C,nn
         .{
             .mcycles = .{
@@ -3751,8 +3780,18 @@
                 },
             },
         },
-        // 0xDD: -
-        .{ .mcycles = .{} },
+        // 0xDD: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
         // 0xDE: SBC n
         .{
             .mcycles = .{
@@ -3876,10 +3915,30 @@
                 },
             },
         },
-        // 0xE3: -
-        .{ .mcycles = .{} },
-        // 0xE4: -
-        .{ .mcycles = .{} },
+        // 0xE3: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
+        // 0xE4: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
         // 0xE5: PUSH HL
         .{
             .mcycles = .{
@@ -4043,12 +4102,42 @@
                 },
             },
         },
-        // 0xEB: -
-        .{ .mcycles = .{} },
-        // 0xEC: -
-        .{ .mcycles = .{} },
-        // 0xED: -
-        .{ .mcycles = .{} },
+        // 0xEB: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
+        // 0xEC: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
+        // 0xED: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
         // 0xEE: XOR n
         .{
             .mcycles = .{
@@ -4184,8 +4273,18 @@
                 },
             },
         },
-        // 0xF4: -
-        .{ .mcycles = .{} },
+        // 0xF4: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
         // 0xF5: PUSH AF
         .{
             .mcycles = .{
@@ -4361,10 +4460,30 @@
                 },
             },
         },
-        // 0xFC: -
-        .{ .mcycles = .{} },
-        // 0xFD: -
-        .{ .mcycles = .{} },
+        // 0xFC: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
+        // 0xFD: ILLEGAL
+        .{
+            .mcycles = .{
+                .{
+                    .addr = .pc,
+                    .data = .rd_ir,
+                    .idu_op = .inc_pc,
+                    .alu_op = .none,
+                    .misc_op = .illegal,
+                },
+            },
+        },
         // 0xFE: CP n
         .{
             .mcycles = .{

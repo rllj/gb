@@ -89,11 +89,11 @@ pub fn deinit(self: *GB, allocator: Allocator) void {
 }
 
 pub fn tick_tcycle(self: *GB) void {
-    self.sm83.tick_tcycle();
     if (self.sm83.mcycle == self.sm83.curr_inst.len and self.begin_oam_dma) {
         self.oam_transfer_cycle = 160;
         self.begin_oam_dma = false;
     }
+    self.sm83.tick_tcycle();
     if (self.cycles % 4 == 0 and self.oam_transfer_cycle != 0) {
         const oam_addr: u16 = 160 - self.oam_transfer_cycle;
         const source: u16 = self.oam_dma_start_address << 8 | oam_addr;

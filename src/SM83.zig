@@ -228,6 +228,7 @@ const MCycle = struct {
         prefix_cb,
         halt,
         stop,
+        illegal,
         none,
         pc_from_vblank_irq = 0x40,
         pc_from_status_irq = 0x48,
@@ -292,6 +293,7 @@ pub const IRMask = packed struct(u8) {
 
 pub fn tick_tcycle(self: *SM83) void {
     if (self.mcycle == self.curr_inst.len) {
+        std.debug.print("Current opcode: 0x{X:0>2}\n", .{self.registers.ir});
         if (self.ei_counter > 0) {
             self.ei_counter -= 1;
             if (self.ei_counter == 0) {
@@ -669,7 +671,8 @@ fn apply_misc_op(self: *SM83, op: MCycle.MiscOp) void {
                 self.registers.pc -%= 1;
             } else self.bus.halt = 1;
         },
-        .stop => self.bus.halt = 1, // TODO proper STOP
+        .stop => unreachable,
+        .illegal => unreachable,
         .none => {},
     }
 }

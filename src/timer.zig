@@ -66,12 +66,13 @@ pub fn tick(
         }
     }
 
-    if (freq_bit < prev_freq_bit) {
+    if (freq_bit < prev_freq_bit and self.tima_overflow_delay == 0) {
         self.tima, const overflow = @addWithOverflow(self.tima, 1);
-        if (overflow == 1 and !tima_write) {
+        if (overflow == 1) {
             self.tima_overflow_delay = 4;
         }
     }
+    if (tima_write) self.tima_overflow_delay = 0;
 
     return events;
 }

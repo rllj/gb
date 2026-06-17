@@ -293,7 +293,6 @@ pub const IRMask = packed struct(u8) {
 
 pub fn tick_tcycle(self: *SM83) void {
     if (self.mcycle == self.curr_inst.len) {
-        std.debug.print("Current opcode: 0x{X:0>2}\n", .{self.registers.ir});
         if (self.ei_counter > 0) {
             self.ei_counter -= 1;
             if (self.ei_counter == 0) {
@@ -308,16 +307,14 @@ pub fn tick_tcycle(self: *SM83) void {
     switch (self.tcycle) {
         0 => self.apply_addr_op(mcycle.addr),
         1 => {
+            self.apply_idu_op(mcycle.idu);
             self.apply_alu_op(mcycle.alu);
             if (mcycle.data.is_read()) {
                 self.bus.mreq = 1;
                 self.bus.rd = 1;
             }
         },
-        2 => {
-            self.apply_idu_op(mcycle.idu);
-            self.apply_data_op(mcycle.data);
-        },
+        2 => self.apply_data_op(mcycle.data),
         3 => {
             self.apply_misc_op(mcycle.misc);
             self.mcycle += self.skip + 1;

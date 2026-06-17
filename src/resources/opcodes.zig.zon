@@ -1,5 +1,5 @@
 // Converted manually from Opcodes.json.
-// Zon is very compatible with JSON, and converting between them is just a few search-and-replaces.
+// Zon is very similar to JSON, and converting between them is just a few search-and-replaces.
 .{
     .unprefixed = .{
         .{

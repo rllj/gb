@@ -309,13 +309,17 @@ pub fn tick_tcycle(self: *SM83) void {
         1 => {
             self.apply_idu_op(mcycle.idu);
             self.apply_alu_op(mcycle.alu);
+        },
+        2 => {
             if (mcycle.data.is_read()) {
                 self.bus.mreq = 1;
                 self.bus.rd = 1;
+            } else {
+                self.apply_data_op(mcycle.data);
             }
         },
-        2 => self.apply_data_op(mcycle.data),
         3 => {
+            if (mcycle.data.is_read()) self.apply_data_op(mcycle.data);
             self.apply_misc_op(mcycle.misc);
             self.mcycle += self.skip + 1;
             self.skip = 0;

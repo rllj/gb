@@ -11,9 +11,8 @@ Currently passes the following of [Blargg's test roms](https://github.com/retrio
 Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite):
 
 **Results:**
- - Successes: 35
- - Failures: 60
- - Skipped: 17
+ - Successes: 49
+ - Failures: 63
 
 | Test Rom | Result |
 |----------|--------|
@@ -23,8 +22,8 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | bits_bank2.gb | ✅ |
 | bits_mode.gb | ✅ |
 | bits_ramg.gb | ✅ |
-| bits_romb.gb | Skipped |
-| bits_unused.gb | Skipped |
+| bits_romb.gb | ❌ |
+| bits_unused.gb | ❌ |
 | boot_div-A.gb | ❌ |
 | boot_div-S.gb | ❌ |
 | boot_div-cgb0.gb | ❌ |
@@ -74,14 +73,14 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | lcdon_write_timing-GS.gb | ❌ |
 | ld_hl_sp_e_timing.gb | ✅ |
 | mem_oam.gb | ✅ |
-| mgb_oam_dma_halt_sprites.gb | Skipped |
+| mgb_oam_dma_halt_sprites.gb | ❌ |
 | multicart_rom_8Mb.gb | ❌ |
 | oam_dma_restart.gb | ❌ |
 | oam_dma_start.gb | ✅ |
 | oam_dma_timing.gb | ✅ |
 | pop_timing.gb | ✅ |
 | push_timing.gb | ✅ |
-| ram.gb | Skipped |
+| ram.gb | ❌ |
 | ram_256kb.gb | ✅ |
 | ram_64kb.gb | ✅ |
 | rapid_di_ei.gb | ❌ |
@@ -95,13 +94,13 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | rom_16Mb.gb | ✅ |
 | rom_1Mb.gb | ✅ |
 | rom_2Mb.gb | ✅ |
-| rom_32Mb.gb | Skipped |
+| rom_32Mb.gb | ❌ |
 | rom_4Mb.gb | ✅ |
 | rom_512kb.gb | ✅ |
-| rom_64Mb.gb | Skipped |
+| rom_64Mb.gb | ❌ |
 | rom_8Mb.gb | ✅ |
 | rst_timing.gb | ✅ |
-| sources-GS.gb | Skipped |
+| sources-GS.gb | ❌ |
 | stat_irq_blocking.gb | ✅ |
 | stat_lyc_onoff.gb | ❌ |
 | tim00.gb | ✅ |

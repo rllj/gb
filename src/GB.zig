@@ -193,6 +193,7 @@ fn write_io(self: *GB, addr: u16, data: u8) void {
         std.debug.print("{c}", .{data});
     }
     switch (addr) {
+        Timer.SYSCLK_LO => {},
         Timer.DIV => {
             self.timer.div = 0;
             self.timer.sysclk_lo = 0;
@@ -285,7 +286,7 @@ fn read_oam(self: *GB, addr: u16) u8 {
 
 fn read_io(self: *GB, addr: u16) u8 {
     return switch (addr) {
-        Timer.SYSCLK_LO => self.timer.sysclk_lo,
+        Timer.SYSCLK_LO => 0xFF,
         Timer.DIV => self.timer.div,
         Timer.TIMA => self.timer.tima,
         Timer.TMA => self.timer.tma,

@@ -333,14 +333,14 @@ pub fn tick_tcycle(self: *SM83) void {
 fn decode(self: *SM83) void {
     self.mcycle = 0;
 
-    if (self.has_pending_interrupt()) {
-        self.bus.halt = 0;
-        if (self.ime) return self.service_interrupt();
-    }
     if (self.bus.prefix_cb == 1) {
         self.curr_inst = inst_table.cb_prefix[self.registers.ir];
         self.bus.prefix_cb = 0;
     } else {
+        if (self.has_pending_interrupt()) {
+            self.bus.halt = 0;
+            if (self.ime) return self.service_interrupt();
+        }
         self.curr_inst = inst_table.no_prefix[self.registers.ir];
     }
 }

@@ -27,7 +27,6 @@ pub fn main(init: std.process.Init) !void {
 
     var success_count: u32 = 0;
     var failure_count: u32 = 0;
-    var skipped_count: u32 = 0;
     while (try walker.next(init.io)) |walk| {
         switch (walk.kind) {
             .file => {
@@ -48,7 +47,7 @@ pub fn main(init: std.process.Init) !void {
                         "Encountered unexpected error: {s}\n",
                         .{@errorName(err)},
                     );
-                    break :blk .Skipped;
+                    break :blk .Failure;
                 };
 
                 try print_result(&stderr_writer.interface, walk.basename, result);
@@ -59,7 +58,6 @@ pub fn main(init: std.process.Init) !void {
                 switch (result) {
                     .Success => success_count += 1,
                     .Failure => failure_count += 1,
-                    .Skipped => skipped_count += 1,
                 }
             },
             else => {},
@@ -70,9 +68,8 @@ pub fn main(init: std.process.Init) !void {
         \\**Results:**
         \\ - Successes: {d}
         \\ - Failures: {d}
-        \\ - Skipped: {d}
         \\
-    , .{ success_count, failure_count, skipped_count });
+    , .{ success_count, failure_count });
 
     try stdout_writer.interface.print(
         \\| Test Rom | Result |
@@ -89,7 +86,6 @@ pub fn main(init: std.process.Init) !void {
             switch (entry.value_ptr.*) {
                 .Success => "✅",
                 .Failure => "❌",
-                .Skipped => "Skipped",
             },
         });
         try stdout_writer.flush();
@@ -130,7 +126,6 @@ fn run_test_rom_file(
 const Result = enum {
     Success,
     Failure,
-    Skipped,
 };
 
 fn print_result(writer: *Io.Writer, name: []const u8, result: Result) !void {
@@ -138,12 +133,10 @@ fn print_result(writer: *Io.Writer, name: []const u8, result: Result) !void {
     const C_WHITE = "\x1B[38;5;15m";
     const C_RED3 = "\x1B[48;5;160m";
     const C_GREEN1 = "\x1B[48;5;46m";
-    const C_GOLD1 = "\x1B[48;5;220m";
 
     const message, const colour = switch (result) {
         .Success => .{ "SUCCESS", C_GREEN1 },
         .Failure => .{ "FAILURE", C_RED3 },
-        .Skipped => .{ "SKIPPED", C_GOLD1 },
     };
 
     try writer.print("Test ROM '{s}': {s}{s}{s}{s}\n", .{

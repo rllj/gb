@@ -359,7 +359,7 @@ fn read_if(self: *GB) u8 {
 }
 
 fn read_ie(self: *GB) u8 {
-    return @as(u8, @bitCast(self.sm83.ie)) | 0xE0;
+    return @as(u8, @bitCast(self.sm83.ie)) & ~@as(u8, 0xE0);
 }
 
 fn is_writing_to_tima(self: *const GB) bool {

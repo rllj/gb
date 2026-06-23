@@ -25,7 +25,7 @@ buttons: Buttons = .{},
 cartridge: Cartridge,
 
 oam_dma_start_address: u16 = 0xFFFF,
-oam_transfer_cycle: u8,
+oam_transfer_cycle: u16,
 begin_oam_dma: bool = false,
 
 joyp: Joypad = @bitCast(@as(u8, 0xCF)),
@@ -89,26 +89,10 @@ pub fn deinit(self: *GB, allocator: Allocator) void {
 }
 
 pub fn tick_tcycle(self: *GB) void {
-    if (self.sm83.mcycle == self.sm83.curr_inst.len and self.begin_oam_dma) {
-        self.oam_transfer_cycle = 160;
-        self.begin_oam_dma = false;
-    }
     self.sm83.tick_tcycle();
-    if (self.cycles % 4 == 0 and self.oam_transfer_cycle != 0) {
-        const oam_addr: u16 = 160 - self.oam_transfer_cycle;
-        const source: u16 = self.oam_dma_start_address << 8 | oam_addr;
-        const data = if (source < 0x8000) self.cartridge.read(source) else self.memory[source];
-        self.ppu.oam[oam_addr] = data;
-        self.oam_transfer_cycle -= 1;
-
-        if (self.oam_transfer_cycle == 0) {
-            self.oam_dma_start_address = self.memory[PPU.DMA];
-        }
-    }
-
     const ppu_bus = self.ppu.dot();
     const timer_bus = self.timer.tick(self.is_writing_to_tima());
-
+    self.handle_oam_dma();
     self.handle_buses(&self.sm83.bus, ppu_bus, timer_bus);
 
     self.cycles +%= 1;
@@ -127,7 +111,7 @@ fn handle_buses(
 
 fn handle_cpu_bus(self: *GB, bus: *SM83.Bus) void {
     if (bus.mreq == 1 and bus.wr == 1) {
-        self.mem_write(bus.abus, bus.dbus);
+        self.write_mem(bus.abus, bus.dbus);
         bus.mreq = 0;
         bus.wr = 0;
     } else if (bus.mreq == 1 and bus.rd == 1) {
@@ -148,7 +132,29 @@ fn handle_timer_bus(self: *GB, bus: Timer.Bus) void {
     }
 }
 
-fn mem_write(self: *GB, addr: u16, data: u8) void {
+fn handle_oam_dma(self: *GB) void {
+    if (self.begin_oam_dma and self.sm83.mcycle == 0) {
+        self.oam_transfer_cycle = 643;
+        self.begin_oam_dma = false;
+    }
+    if (self.oam_transfer_cycle >= 4 and self.oam_transfer_cycle <= 640) {
+        if (self.oam_transfer_cycle % 4 == 0) {
+            const oam_addr: u16 = 160 - self.oam_transfer_cycle / 4;
+            const source: u16 = self.oam_dma_start_address << 8 | oam_addr;
+            const data = if (source < 0x8000) self.cartridge.read(source) else self.memory[source];
+            self.ppu.oam[oam_addr] = data;
+        }
+    }
+    if (self.oam_transfer_cycle > 0) {
+        self.oam_transfer_cycle -= 1;
+        if (self.oam_transfer_cycle == 0) {
+            self.oam_dma_start_address = self.memory[PPU.DMA];
+        }
+    }
+}
+
+fn write_mem(self: *GB, addr: u16, data: u8) void {
+    // if (self.oam_transfer_cycle != 0 and addr != PPU.DMA) return;
     switch (addr) {
         0x0000...0x7FFF => self.cartridge.write(addr, data),
         0x8000...0x9FFF => self.write_vram(addr, data),
@@ -164,13 +170,11 @@ fn mem_write(self: *GB, addr: u16, data: u8) void {
 }
 
 fn write_vram(self: *GB, addr: u16, data: u8) void {
-    if (self.oam_transfer_cycle != 0) return;
     if (self.ppu.stat.mode == .draw) return;
     self.memory[addr] = data;
 }
 
 fn write_ram(self: *GB, addr: u16, data: u8) void {
-    if (self.oam_transfer_cycle != 0) return;
     self.memory[addr] = data;
 }
 
@@ -185,7 +189,6 @@ fn write_oam(self: *GB, addr: u16, data: u8) void {
 }
 
 fn write_io(self: *GB, addr: u16, data: u8) void {
-    if (self.oam_transfer_cycle != 0 and addr != PPU.DMA) return;
     if (addr == SERIAL_TRANSFER) {
         std.debug.print("{c}", .{data});
     }
@@ -233,6 +236,7 @@ fn write_ie(self: *GB, data: u8) void {
 }
 
 fn read_mem(self: *GB, addr: u16) u8 {
+    // if (self.oam_transfer_cycle != 0 and addr != PPU.DMA) return 0xFF;
     return switch (addr) {
         0x0000...0x00FF => self.read_bootrom(addr),
         0x0100...0x7FFF => self.cartridge.read(addr),
@@ -252,13 +256,11 @@ fn read_mem(self: *GB, addr: u16) u8 {
 }
 
 fn read_vram(self: *GB, addr: u16) u8 {
-    if (self.oam_transfer_cycle != 0) return 0xFF;
     if (self.ppu.stat.mode == .draw and self.ppu.lcdc.lcd_enable == 1) return 0xFF;
     return self.memory[addr];
 }
 
 fn read_ram(self: *GB, addr: u16) u8 {
-    if (self.oam_transfer_cycle != 0) return 0xFF;
     return self.memory[addr];
 }
 
@@ -268,7 +270,6 @@ fn read_hram(self: *GB, addr: u16) u8 {
 }
 
 fn read_bootrom(self: *GB, addr: u16) u8 {
-    if (self.oam_transfer_cycle != 0) return 0xFF;
     if (self.memory[BANK] & 1 == 0) {
         return bootrom[addr];
     } else {
@@ -283,7 +284,6 @@ fn read_oam(self: *GB, addr: u16) u8 {
 }
 
 fn read_io(self: *GB, addr: u16) u8 {
-    if (self.oam_transfer_cycle != 0 and addr != PPU.DMA) return 0xFF;
     return switch (addr) {
         Timer.SYSCLK_LO => self.timer.sysclk_lo,
         Timer.DIV => self.timer.div,
@@ -354,7 +354,6 @@ fn read_io(self: *GB, addr: u16) u8 {
 }
 
 fn read_if(self: *GB) u8 {
-    if (self.oam_transfer_cycle != 0) return 0xFF;
     return @as(u8, @bitCast(self.sm83.@"if")) | 0xE0;
 }
 
@@ -375,7 +374,7 @@ fn masked_write(T: type, dst: T, data: u8, mask: u8) T {
 pub fn debug_log(self: *GB, writer: *std.Io.Writer) !void {
     const pc = self.sm83.registers.pc;
     try writer.print(
-        "A:{X:0>2} F:{X:0>2} B:{X:0>2} C:{X:0>2} D:{X:0>2} E:{X:0>2} H:{X:0>2} L:{X:0>2} SP:{X:0>4} PC:{X:0>4} PCMEM:{X:0>2},{X:0>2},{X:0>2},{X:0>2}\n",
+        "A:{X:0>2} F:{X:0>2} B:{X:0>2} C:{X:0>2} D:{X:0>2} E:{X:0>2} H:{X:0>2} L:{X:0>2} SP:{X:0>4} IR:{X:0>2} PC:{X:0>4} PCMEM:{X:0>2},{X:0>2},{X:0>2},{X:0>2}\n",
         .{
             self.sm83.registers.a,
             @as(u8, @bitCast(self.sm83.registers.flags)),
@@ -386,11 +385,12 @@ pub fn debug_log(self: *GB, writer: *std.Io.Writer) !void {
             self.sm83.registers.h,
             self.sm83.registers.l,
             self.sm83.registers.sp,
+            self.sm83.registers.ir,
             pc - 1,
-            self.read_mem(.{ .abus = pc - 1 }).dbus,
-            self.read_mem(.{ .abus = pc + 0 }).dbus,
-            self.read_mem(.{ .abus = pc + 1 }).dbus,
-            self.read_mem(.{ .abus = pc + 2 }).dbus,
+            self.read_mem(pc - 1),
+            self.read_mem(pc + 0),
+            self.read_mem(pc + 1),
+            self.read_mem(pc + 2),
         },
     );
     try writer.flush();

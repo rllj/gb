@@ -3,7 +3,7 @@ Currently passes the following of [Blargg's test roms](https://github.com/retrio
 | Test Rom | Result |
 |----------|--------|
 | cpu_instrs.gb | ✅ |
-| halt_bug.gb | ❌ |
+| halt_bug.gb | ✅ |
 | instr_timing.gb | ✅ |
 | mem_timing.gb | ✅ |
 | oam_bug.gb | ❌ |

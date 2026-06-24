@@ -12,7 +12,7 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 
 **Results:**
  - Successes: 49
- - Failures: 63
+ - Failures: 45
 
 | Test Rom | Result |
 |----------|--------|
@@ -24,24 +24,9 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | bits_ramg.gb | ✅ |
 | bits_romb.gb | ❌ |
 | bits_unused.gb | ❌ |
-| boot_div-A.gb | ❌ |
-| boot_div-S.gb | ❌ |
-| boot_div-cgb0.gb | ❌ |
-| boot_div-cgbABCDE.gb | ❌ |
-| boot_div-dmg0.gb | ❌ |
 | boot_div-dmgABCmgb.gb | ❌ |
-| boot_div2-S.gb | ❌ |
-| boot_hwio-C.gb | ❌ |
-| boot_hwio-S.gb | ❌ |
-| boot_hwio-dmg0.gb | ❌ |
 | boot_hwio-dmgABCmgb.gb | ❌ |
-| boot_regs-A.gb | ❌ |
-| boot_regs-cgb.gb | ❌ |
-| boot_regs-dmg0.gb | ❌ |
 | boot_regs-dmgABC.gb | ✅ |
-| boot_regs-mgb.gb | ❌ |
-| boot_regs-sgb.gb | ❌ |
-| boot_regs-sgb2.gb | ❌ |
 | boot_sclk_align-dmgABCmgb.gb | ❌ |
 | call_cc_timing.gb | ✅ |
 | call_cc_timing2.gb | ✅ |
@@ -73,7 +58,6 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | lcdon_write_timing-GS.gb | ❌ |
 | ld_hl_sp_e_timing.gb | ✅ |
 | mem_oam.gb | ✅ |
-| mgb_oam_dma_halt_sprites.gb | ❌ |
 | multicart_rom_8Mb.gb | ❌ |
 | oam_dma_restart.gb | ❌ |
 | oam_dma_start.gb | ✅ |
@@ -114,10 +98,8 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | tima_reload.gb | ✅ |
 | tima_write_reloading.gb | ❌ |
 | tma_write_reloading.gb | ❌ |
-| unused_hwio-C.gb | ❌ |
 | unused_hwio-GS.gb | ❌ |
-| vblank_stat_intr-C.gb | ❌ |
-| vblank_stat_intr-GS.gb | ❌ |
+|
 
 ----
 

@@ -6,6 +6,7 @@ const bootrom = @import("bootrom.zig").bytes;
 const PPU = @import("PPU.zig");
 const APU = @import("apu.zig");
 const Timer = @import("Timer.zig");
+const Serial = @import("Serial.zig");
 
 pub const SM83 = @import("SM83.zig");
 pub const Cartridge = @import("cartridge.zig").Cartridge;
@@ -18,8 +19,11 @@ const GB = @This();
 sm83: SM83,
 ppu: PPU,
 bus: Bus,
-memory: []u8,
 timer: Timer,
+serial: Serial,
+joyp: Joypad = @bitCast(@as(u8, 0xCF)),
+memory: []u8,
+
 cycles: usize = 0,
 buttons: Buttons = .{},
 cartridge: Cartridge,
@@ -27,8 +31,6 @@ cartridge: Cartridge,
 oam_dma_start_address: u16 = 0xFFFF,
 oam_transfer_cycle: u16,
 begin_oam_dma: bool = false,
-
-joyp: Joypad = @bitCast(@as(u8, 0xCF)),
 
 pub const JOYP = 0xFF00;
 pub const SERIAL_TRANSFER = 0xFF01;
@@ -62,6 +64,13 @@ const Buttons = struct {
     b: bool = false,
 };
 
+const GBReturn = struct {
+    /// Is true for one t-cycle when the PPU enteres vblank, thus signaling
+    /// that the current frame is ready to be rendered.
+    frame_ready: bool,
+    serial_out: ?u8,
+};
+
 pub fn init(allocator: Allocator, cartridge: Cartridge) !GB {
     const memory: []u8 = try allocator.alloc(u8, 0x10000);
     @memset(memory[0..0xFF00], 0x00);
@@ -81,6 +90,7 @@ pub fn init(allocator: Allocator, cartridge: Cartridge) !GB {
         .bus = .{},
         .timer = .{},
         .oam_transfer_cycle = 0,
+        .serial = .{},
     };
 }
 
@@ -123,6 +133,10 @@ fn handle_timer_bus(self: *GB, bus: Timer.Bus) void {
     if (bus.overflow == true) {
         self.sm83.@"if".timer = 1;
     }
+    if (bus.apu_event == true) {}
+    if (bus.serial_event and self.serial.tick()) {
+        self.sm83.@"if".serial = 1;
+    }
 }
 
 fn handle_oam_dma(self: *GB) void {
@@ -147,7 +161,6 @@ fn handle_oam_dma(self: *GB) void {
 }
 
 fn write_mem(self: *GB, addr: u16, data: u8) void {
-    // if (self.oam_transfer_cycle != 0 and addr != PPU.DMA) return;
     switch (addr) {
         0x0000...0x7FFF => self.cartridge.write(addr, data),
         0x8000...0x9FFF => self.write_vram(addr, data),
@@ -221,6 +234,8 @@ fn write_io(self: *GB, addr: u16, data: u8) void {
             self.joyp.dpad = enable_dpad;
         },
         BANK => self.memory[BANK] = 0xFE | (data & 1),
+        SERIAL_TRANSFER => self.serial.transfer_data = data,
+        SERIAL_CONTROL => self.serial.control.write(data),
         else => {},
     }
 }
@@ -316,6 +331,8 @@ fn read_io(self: *GB, addr: u16) u8 {
 
             break :blk self.joyp.to_byte();
         },
+        SERIAL_TRANSFER => self.serial.transfer_data,
+        SERIAL_CONTROL => @bitCast(self.serial.control),
         // Mock state of APU registers after boot in order to satisfy the
         // mooneye boot regs test. Should pass without this after
         // implementing sound.

@@ -27,6 +27,7 @@ const TimerControl = packed struct(u8) {
 
 pub const Bus = struct {
     apu_event: bool = false,
+    serial_event: bool = false,
     overflow: bool = false,
 };
 
@@ -43,6 +44,9 @@ pub fn tick(
 
     if (self.div & (1 << 4) < prev_timer.div & (1 << 4)) {
         events.apu_event = true;
+    }
+    if (self.div & (1 << 2) < prev_timer.div & (1 << 2)) {
+        events.serial_event = true;
     }
 
     const freq_bit = switch (self.tac.clock_select) {

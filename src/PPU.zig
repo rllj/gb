@@ -5,7 +5,6 @@ const assert = std.debug.assert;
 const common = @import("common.zig");
 const BoundedArray = common.BoundedArray;
 const build_bitstring = common.build_bitstring;
-const Pins = @import("SM83.zig").Pins;
 
 const PPU = @This();
 
@@ -192,6 +191,11 @@ const Status = packed struct(u8) {
     mode_2_stat_int: bool = false,
     lyc_stat_int: bool = false,
     unused: u1 = 1,
+
+    pub fn write(self: *Status, data: u8) void {
+        const mask: u8 = 0b01111100;
+        self.* = @bitCast((data & mask) | (@as(u8, @bitCast(self.*)) & ~mask));
+    }
 };
 
 const Mode = enum(u2) {
@@ -233,6 +237,11 @@ const Colour = enum(u2) {
     }
 };
 
+pub const Bus = struct {
+    int_vblank: bool = false,
+    int_status: bool = false,
+};
+
 pub fn init(oam: []u8, vram: []u8) PPU {
     return .{
         .oam = oam,
@@ -241,8 +250,10 @@ pub fn init(oam: []u8, vram: []u8) PPU {
 }
 
 /// To be called at 4.194304 MHz.
-pub fn dot(self: *PPU, bus: *Pins) void {
-    if (self.lcdc.lcd_enable == 0) return;
+pub fn dot(self: *PPU) Bus {
+    var bus: Bus = .{};
+
+    if (self.lcdc.lcd_enable == 0) return bus;
 
     self.stat.ly_lyc_eq = self.ly == self.lyc;
 
@@ -346,6 +357,10 @@ pub fn dot(self: *PPU, bus: *Pins) void {
             if (self.dots_per_frame == 456) {
                 if (self.ly == 143) {
                     self.stat.mode = .vblank;
+                    self.has_ly_matched_wy = false;
+                    self.ly += 1;
+                    self.dots_per_frame += 1;
+                    bus.int_vblank = true;
                 } else {
                     self.stat.mode = .oam_scan;
                     self.ly += 1;
@@ -354,11 +369,6 @@ pub fn dot(self: *PPU, bus: *Pins) void {
             }
         },
         .vblank => {
-            if (self.dots_per_frame == 456) {
-                if (self.ly == 143) bus.int.vblank = 1;
-                self.has_ly_matched_wy = false;
-            }
-
             if (self.dots_per_frame % 456 == 0) {
                 self.ly += 1;
             }
@@ -377,12 +387,16 @@ pub fn dot(self: *PPU, bus: *Pins) void {
     const stat_int: u1 = @intFromBool((self.stat.ly_lyc_eq and self.stat.lyc_stat_int) or
         (self.stat.mode == .hblank and self.stat.mode_0_stat_int) or
         (self.stat.mode == .vblank and self.stat.mode_1_stat_int) or
-        (self.stat.mode == .oam_scan and self.stat.mode_2_stat_int));
+        // According to https://github.com/Gekkio/mooneye-test-suite/blob/main/acceptance/ppu/vblank_stat_intr-GS.s
+        // the mode 2 STAT interrupt is also triggered when LY == 144.
+        ((self.stat.mode == .oam_scan or self.ly == 144) and self.stat.mode_2_stat_int));
 
     if (stat_int == 1 and self.stat_line == 0) {
-        bus.int.status = 1;
+        bus.int_status = true;
     }
     self.stat_line = stat_int;
+
+    return bus;
 }
 
 fn dot_bg(self: *PPU) ?u2 {

@@ -3,11 +3,11 @@
 //! https://github.com/Gekkio/gb-research/tree/main/sm83-cpu-core
 
 const std = @import("std");
+const mem = std.mem;
 const assert = std.debug.assert;
 
 const SM83 = @This();
 
-cycle: u8 = 0,
 registers: Registers = .{},
 z: u8 = 0,
 w: u8 = 0,
@@ -15,37 +15,257 @@ ime: bool = false,
 // Since the gameboy delays the EI instruction by a cycle for some reason.
 ei_counter: u2 = 0,
 ie: IRMask = .{},
+@"if": IRMask = .{},
 
-// TODO Eventually remove some the fields here, after figuring out which are actually needed.
-/// https://iceboy.a-singer.de/doc/dmg_cpu_connections.html
-pub const Pins = packed struct(u64) {
-    m1: u1 = 0,
-    exec_phase: u2 = 0,
-    data_phase: u2 = 0,
-    write_phase: u2 = 0,
-    pch_phase: u1 = 0,
-    clk: u2 = 0,
+curr_inst: Inst = inst_table.no_prefix[0x00],
+mcycle: u3 = 0,
+tcycle: u2 = 0,
+skip: u3 = 0,
+
+bus: Bus = .{},
+
+const Inst = struct {
+    buf: [6]MCycle,
+    len: u8,
+};
+const InstTable = struct {
+    no_prefix: [256]Inst,
+    cb_prefix: [256]Inst,
+};
+const inst_table: InstTable = gen_inst_tables();
+
+const MCycle = struct {
+    addr: Addr,
+    data: Data,
+    idu: IduOp,
+    alu: AluOp,
+    misc: MiscOp,
+
+    const Addr = enum {
+        bc,
+        de,
+        ff00_c,
+        ff00_z,
+        hl,
+        pc,
+        pch,
+        sp,
+        wz,
+        zero,
+    };
+    const Data = enum {
+        alu,
+        none,
+        rd_ir,
+        rd_w,
+        rd_z,
+        wr_a,
+        wr_alu,
+        wr_b,
+        wr_c,
+        wr_d,
+        wr_e,
+        wr_h,
+        wr_l,
+        wr_lsb_af,
+        wr_lsb_bc,
+        wr_lsb_de,
+        wr_lsb_hl,
+        wr_lsb_pc,
+        wr_msb_af,
+        wr_msb_bc,
+        wr_msb_de,
+        wr_msb_hl,
+        wr_msb_pc,
+        wr_pch,
+        wr_pcl,
+        wr_sph,
+        wr_spl,
+        wr_z,
+
+        fn is_read(self: Data) bool {
+            return switch (self) {
+                .rd_ir, .rd_z, .rd_w => true,
+                else => false,
+            };
+        }
+
+        fn is_write(self: Data) bool {
+            return switch (self) {
+                .wr_a,
+                .wr_b,
+                .wr_c,
+                .wr_d,
+                .wr_e,
+                .wr_h,
+                .wr_l,
+                .wr_z,
+                .wr_alu,
+                .wr_lsb_af,
+                .wr_lsb_bc,
+                .wr_lsb_de,
+                .wr_lsb_hl,
+                .wr_lsb_pc,
+                .wr_msb_af,
+                .wr_msb_bc,
+                .wr_msb_de,
+                .wr_msb_hl,
+                .wr_msb_pc,
+                .wr_pch,
+                .wr_pcl,
+                .wr_sph,
+                .wr_spl,
+                => true,
+                else => false,
+            };
+        }
+    };
+    const IduOp = enum {
+        dec_bc,
+        dec_de,
+        dec_hl,
+        dec_sp,
+        dec_pc,
+        inc_bc,
+        inc_de,
+        inc_hl,
+        inc_sp,
+        inc_pc,
+        inc_hl_pc,
+        inc_wz,
+        ld_sp_hl,
+        sp_from_sp,
+        none,
+    };
+    const AluOp = enum {
+        @"ld_h_sph+adj+c",
+        @"ld_l_spl+z",
+        adc_a_r,
+        adc_a_z,
+        adc_h_b,
+        adc_h_d,
+        adc_h_h,
+        adc_h_msb_sp,
+        add_a_r,
+        add_a_z,
+        add_l_c,
+        add_l_e,
+        add_l_l,
+        add_l_lsb_sp,
+        add_z_spl,
+        and_a_r,
+        and_a_z,
+        bit_b_r,
+        bit_b_z,
+        ccf,
+        cp_a_r,
+        cp_a_z,
+        cpl,
+        daa,
+        dec_r,
+        inc_r,
+        jr,
+        ld_a_z,
+        ld_r_r,
+        ld_r_z,
+        ld_w_adc_sph_adj,
+        none,
+        or_a_r,
+        or_a_z,
+        res_b_r,
+        rl_r,
+        rla,
+        rlc_r,
+        rlca,
+        rr_r,
+        rra,
+        rrc_r,
+        rrca,
+        sbc_a_r,
+        sbc_a_z,
+        scf,
+        set_b_r,
+        sla_r,
+        sra_r,
+        srl_r,
+        sub_a_r,
+        sub_a_z,
+        swap_r,
+        wr_dec_z,
+        wr_inc_z,
+        wr_res_b_z,
+        wr_rl_z,
+        wr_rlc_z,
+        wr_rr_z,
+        wr_rrc_z,
+        wr_set_b_z,
+        wr_sla_z,
+        wr_sra_z,
+        wr_srl_z,
+        wr_swap_z,
+        xor_a_r,
+        xor_a_z,
+    };
+    const MiscOp = enum(u8) {
+        af_from_wz,
+        bc_from_wz,
+        check_c_1,
+        check_c_3,
+        check_nc_1,
+        check_nc_3,
+        check_nz_1,
+        check_nz_3,
+        check_z_1,
+        check_z_3,
+        de_from_wz,
+        di,
+        ei,
+        hl_from_wz,
+        pc_from_rst,
+        pc_from_wz_ime,
+        pc_from_wz,
+        sp_from_wz,
+        prefix_cb,
+        halt,
+        stop,
+        illegal,
+        none,
+        pc_from_vblank_irq = 0x40,
+        pc_from_status_irq = 0x48,
+        pc_from_timer_irq = 0x50,
+        pc_from_serial_irq = 0x58,
+        pc_from_joypad_irq = 0x60,
+    };
+};
+
+pub const Bus = packed struct(u64) {
+    unused_m1: u1 = 0,
+    unused_exec_phase: u2 = 0,
+    unused_data_phase: u2 = 0,
+    unused_write_phase: u2 = 0,
+    unused_pch_phase: u1 = 0,
+    unused_clk: u2 = 0,
     halt: u1 = 0,
-    sys_reset: u1 = 0,
-    pwron_reset: u1 = 0,
-    stop: u1 = 0,
-    clk_ready: u1 = 0,
-    nmi: u1 = 0,
+    unused_sys_reset: u1 = 0,
+    unused_pwron_reset: u1 = 0,
+    unused_stop: u1 = 0,
+    unused_clk_ready: u1 = 0,
+    unused_nmi: u1 = 0,
     rd: u1 = 0,
     wr: u1 = 0,
-    oe: u1 = 0,
-    internal_access: u1 = 0,
-    shadow_access: u1 = 0,
-    shadow_override: u1 = 0,
+    unused_oe: u1 = 0,
+    unused_internal_access: u1 = 0,
+    unused_shadow_access: u1 = 0,
+    unused_shadow_override: u1 = 0,
     mreq: u1 = 0,
-    int: IRMask = .{ .unused = 0b111 },
-    inta: IRMask = .{},
+    unused_int: IRMask = .{},
+    unused_inta: IRMask = .{},
     prefix_cb: u1 = 0,
     dbus: u8 = 0,
     abus: u16 = 0,
 
-    pub fn set(self: Pins, pins: anytype) Pins {
-        var result: Pins = self;
+    pub fn set(self: Bus, pins: anytype) Bus {
+        var result: Bus = self;
         inline for (@typeInfo(@TypeOf(pins)).@"struct".fields) |field| {
             @field(result, field.name) = @field(pins, field.name);
         }
@@ -59,21 +279,468 @@ pub const IRMask = packed struct(u8) {
     timer: u1 = 0,
     serial: u1 = 0,
     joypad: u1 = 0,
-    unused: u3 = 0,
+    unused: u3 = 0b111,
 
     pub fn to_byte(self: IRMask) u8 {
         return @bitCast(self);
     }
+
+    pub fn write(self: *IRMask, data: u8) void {
+        const mask: u8 = 0b00011111;
+        self.* = @bitCast((data & mask) | 0b11100000);
+    }
 };
 
-// Cheat a little by using unused instruction opcodes to handle interrupts.
-pub const Interrupts = struct {
-    pub const vblank = 0o323;
-    pub const status = 0o333;
-    pub const timer = 0o343;
-    pub const serial = 0o353;
-    pub const joypad = 0o344;
+pub fn tick_tcycle(self: *SM83) void {
+    if (self.mcycle == self.curr_inst.len) {
+        if (self.ei_counter > 0) {
+            self.ei_counter -= 1;
+            if (self.ei_counter == 0) {
+                self.ime = true;
+            }
+        }
+        if (self.bus.halt == 1 and !self.has_pending_interrupt()) return;
+        self.decode();
+    }
+
+    const mcycle = self.curr_inst.buf[self.mcycle];
+    switch (self.tcycle) {
+        0 => self.apply_addr_op(mcycle.addr),
+        1 => {
+            self.apply_idu_op(mcycle.idu);
+            self.apply_alu_op(mcycle.alu);
+        },
+        2 => {
+            if (mcycle.data.is_read()) {
+                self.bus.mreq = 1;
+                self.bus.rd = 1;
+            } else {
+                self.apply_data_op(mcycle.data);
+            }
+        },
+        3 => {
+            if (mcycle.data.is_read()) self.apply_data_op(mcycle.data);
+            self.apply_misc_op(mcycle.misc);
+            self.mcycle += self.skip + 1;
+            self.skip = 0;
+        },
+    }
+    assert(self.bus.rd & self.bus.wr == 0);
+
+    self.tcycle +%= 1;
+}
+
+fn decode(self: *SM83) void {
+    self.mcycle = 0;
+
+    if (self.bus.prefix_cb == 1) {
+        self.curr_inst = inst_table.cb_prefix[self.registers.ir];
+        self.bus.prefix_cb = 0;
+    } else {
+        if (self.has_pending_interrupt()) {
+            self.bus.halt = 0;
+            if (self.ime) return self.service_interrupt();
+        }
+        self.curr_inst = inst_table.no_prefix[self.registers.ir];
+    }
+}
+
+const Interrupt = enum(u8) {
+    vblank = 0x40,
+    status = 0x48,
+    timer = 0x50,
+    serial = 0x58,
+    joypad = 0x60,
 };
+
+fn get_interrupt_index(self: *const SM83) u3 {
+    return @truncate(@ctz(self.@"if".to_byte() & self.ie.to_byte()));
+}
+
+fn has_pending_interrupt(self: *const SM83) bool {
+    return (self.@"if".to_byte() & self.ie.to_byte()) & 0x1F != 0;
+}
+
+fn service_interrupt(self: *SM83) void {
+    const interrupt_index = self.get_interrupt_index();
+    assert(interrupt_index < 5);
+    self.curr_inst = get_interrupt(interrupt_index);
+    self.@"if" = @bitCast(self.@"if".to_byte() & ~(@as(u8, 1) << interrupt_index));
+    self.ime = false;
+}
+
+fn get_interrupt(interrupt_index: u8) Inst {
+    return .{
+        .len = 5,
+        .buf = .{
+            .{
+                .addr = .pc,
+                .data = .none,
+                .idu = .dec_pc,
+                .alu = .none,
+                .misc = .none,
+            },
+            .{
+                .addr = .sp,
+                .data = .none,
+                .idu = .dec_sp,
+                .alu = .none,
+                .misc = .none,
+            },
+            .{
+                .addr = .sp,
+                .data = .wr_msb_pc,
+                .idu = .dec_sp,
+                .alu = .none,
+                .misc = .none,
+            },
+            .{
+                .addr = .sp,
+                .data = .wr_lsb_pc,
+                .idu = .sp_from_sp,
+                .alu = .none,
+                .misc = @enumFromInt(0x40 | interrupt_index << 3),
+            },
+            .{
+                .addr = .pc,
+                .data = .rd_ir,
+                .idu = .inc_pc,
+                .alu = .none,
+                .misc = .none,
+            },
+            undefined,
+        },
+    };
+}
+
+fn apply_addr_op(
+    self: *SM83,
+    op: MCycle.Addr,
+) void {
+    self.bus.abus = switch (op) {
+        .bc => self.registers.bc(),
+        .de => self.registers.de(),
+        .hl => self.registers.hl(),
+        .pc => self.registers.pc,
+        .sp => self.registers.sp,
+        .pch => msb(self.registers.pc),
+        .ff00_c => pair(0xFF, self.registers.c),
+        .ff00_z => pair(0xFF, self.z),
+        .wz => self.wz(),
+        .zero => 0x0000,
+    };
+}
+fn apply_alu_op(self: *SM83, op: MCycle.AluOp) void {
+    const opcode = self.registers.ir;
+    const reg8_xxxxxrrr = self.reg8_from_idx(@truncate(opcode));
+    const triad2: u3 = @truncate(opcode >> 3);
+
+    const reg8_xxrrrxxx = self.reg8_from_idx(triad2);
+
+    switch (op) {
+        inline .adc_a_r,
+        .adc_a_z,
+        .add_a_r,
+        .add_a_z,
+        .sub_a_r,
+        .sub_a_z,
+        .sbc_a_r,
+        .sbc_a_z,
+        .and_a_r,
+        .and_a_z,
+        .xor_a_r,
+        .xor_a_z,
+        .or_a_r,
+        .or_a_z,
+        .cp_a_r,
+        .cp_a_z,
+        => |tag| {
+            const operator, const operand = comptime blk: {
+                const tag_name = @tagName(tag);
+                var iter = mem.splitScalar(u8, tag_name, '_');
+
+                const operator = @field(SM83, iter.next().?);
+                _ = iter.next().?;
+                const operand = iter.next().?;
+                break :blk .{ operator, operand };
+            };
+            if (comptime mem.eql(u8, operand, "r")) {
+                self.registers.a = operator(self, self.registers.a, reg8_xxxxxrrr.*);
+            } else {
+                self.registers.a = operator(self, self.registers.a, self.z);
+            }
+        },
+        inline .adc_h_b, .adc_h_d, .adc_h_h => |tag| {
+            const z_flag = self.registers.flags.z;
+            self.registers.h = self.adc(
+                self.registers.h,
+                @field(self.registers, @tagName(tag)[6..7]),
+            );
+            self.registers.flags.z = z_flag;
+        },
+        .adc_h_msb_sp => {
+            const z_flag = self.registers.flags.z;
+            self.registers.h = self.adc(self.registers.h, msb(self.registers.sp));
+            self.registers.flags.z = z_flag;
+        },
+        inline .add_l_c, .add_l_e, .add_l_l => |tag| {
+            const z_flag = self.registers.flags.z;
+            self.registers.l = self.add(
+                self.registers.l,
+                @field(self.registers, @tagName(tag)[6..7]),
+            );
+            self.registers.flags.z = z_flag;
+        },
+        .add_l_lsb_sp => {
+            const z_flag = self.registers.flags.z;
+            self.registers.l = self.add(self.registers.l, lsb(self.registers.sp));
+            self.registers.flags.z = z_flag;
+        },
+        inline .bit_b_r,
+        .bit_b_z,
+        .res_b_r,
+        .set_b_r,
+        => |tag| {
+            const tag_name = @tagName(tag);
+            comptime var iter = mem.splitScalar(u8, tag_name, '_');
+
+            const operator = @field(SM83, iter.next().?);
+            comptime _ = iter.next().?;
+            const operand = comptime iter.next().?;
+            if (comptime mem.eql(u8, operand, "r")) {
+                reg8_xxxxxrrr.* = operator(self, reg8_xxxxxrrr.*, triad2);
+            } else {
+                self.z = operator(self, self.z, triad2);
+            }
+        },
+        .ccf => {
+            self.registers.flags.n = false;
+            self.registers.flags.h = false;
+            self.registers.flags.c = !self.registers.flags.c;
+        },
+        .cpl => {
+            self.registers.a = ~self.registers.a;
+            self.registers.flags.n = true;
+            self.registers.flags.h = true;
+        },
+        .daa => self.daa(),
+        .dec_r => self.dec(reg8_xxrrrxxx),
+        .inc_r => self.inc(reg8_xxrrrxxx),
+        .jr => self.registers.pc = @bitCast(@as(i16, @bitCast(self.registers.pc)) +% @as(i16, @as(i8, @bitCast(self.z)))),
+        .ld_a_z => self.registers.a = self.z,
+        .@"ld_h_sph+adj+c" => self.registers.h = self.adc_sph_adj(),
+        .@"ld_l_spl+z" => {
+            self.registers.l = self.add(lsb(self.registers.sp), self.z);
+            self.registers.flags.z = false;
+        },
+        // HACK: The following two operations are have a workaround to use the
+        // `W`-register to store the signed operand. This is because, according
+        // to Gekkio's complete technical reference (on which my CPU is directly
+        // built), the lower byte of SPL is added to Z, modifying it. This means
+        // that the sign extension in the next M-cycle is wrong.
+        .add_z_spl => {
+            self.w = self.z;
+            self.z = self.add(lsb(self.registers.sp), self.z);
+            self.registers.flags.z = false;
+        },
+        .ld_w_adc_sph_adj => {
+            const adj: u8 = if (self.w & 0x80 == 0) 0x00 else 0xFF;
+            self.w = addWithOverflow3(
+                msb(self.registers.sp),
+                adj,
+                @intFromBool(self.registers.flags.c),
+            ).@"0";
+        },
+        .ld_r_r => reg8_xxrrrxxx.* = reg8_xxxxxrrr.*,
+        .ld_r_z => reg8_xxrrrxxx.* = self.z,
+        .none => {},
+        .rla => {
+            self.registers.a = self.rl(self.registers.a);
+            self.registers.flags.z = false;
+        },
+        .rlca => {
+            self.registers.a = self.rlc(self.registers.a);
+            self.registers.flags.z = false;
+        },
+        .rra => {
+            self.registers.a = self.rr(self.registers.a);
+            self.registers.flags.z = false;
+        },
+        .rrca => {
+            self.registers.a = self.rrc(self.registers.a);
+            self.registers.flags.z = false;
+        },
+
+        inline .rl_r,
+        .rlc_r,
+        .rr_r,
+        .rrc_r,
+        .sla_r,
+        .sra_r,
+        .srl_r,
+        .swap_r,
+        => |tag| {
+            comptime var iter = mem.splitScalar(u8, @tagName(tag), '_');
+            const operator = @field(SM83, iter.next().?);
+            reg8_xxxxxrrr.* = operator(self, reg8_xxxxxrrr.*);
+        },
+        .scf => {
+            self.registers.flags.n = false;
+            self.registers.flags.h = false;
+            self.registers.flags.c = true;
+        },
+        inline .wr_rl_z,
+        .wr_rlc_z,
+        .wr_rr_z,
+        .wr_rrc_z,
+        .wr_sla_z,
+        .wr_sra_z,
+        .wr_srl_z,
+        .wr_swap_z,
+        => |tag| {
+            comptime var iter = mem.splitScalar(u8, @tagName(tag), '_');
+            comptime _ = iter.next().?;
+            const operator = @field(SM83, iter.next().?);
+            self.bus.dbus = operator(self, self.z);
+        },
+        .wr_dec_z => {
+            self.dec(&self.z);
+            self.bus.dbus = self.z;
+        },
+        .wr_inc_z => {
+            self.inc(&self.z);
+            self.bus.dbus = self.z;
+        },
+        .wr_res_b_z => self.bus.dbus = self.res(self.z, triad2),
+        .wr_set_b_z => self.bus.dbus = self.set(self.z, triad2),
+    }
+}
+fn apply_idu_op(self: *SM83, op: MCycle.IduOp) void {
+    switch (op) {
+        .dec_hl => self.registers.set_hl(self.registers.hl() -% 1),
+        .dec_bc => self.registers.set_bc(self.registers.bc() -% 1),
+        .dec_de => self.registers.set_de(self.registers.de() -% 1),
+        .dec_pc => self.registers.pc -%= 1,
+        .dec_sp => self.registers.sp -%= 1,
+
+        .inc_hl => self.registers.set_hl(self.registers.hl() +% 1),
+        .inc_bc => self.registers.set_bc(self.registers.bc() +% 1),
+        .inc_de => self.registers.set_de(self.registers.de() +% 1),
+        .inc_pc => self.registers.pc +%= 1,
+        .inc_sp => self.registers.sp +%= 1,
+
+        .inc_wz => {
+            self.setwz(self.wz() +% 1);
+        },
+        .inc_hl_pc => self.registers.pc = self.registers.hl() +% 1,
+        .ld_sp_hl => self.registers.sp = self.registers.hl(),
+        .sp_from_sp, .none => {},
+    }
+}
+fn apply_misc_op(self: *SM83, op: MCycle.MiscOp) void {
+    switch (op) {
+        .check_c_1 => self.skip = if (self.registers.flags.c) 0 else 1,
+        .check_c_3 => self.skip = if (self.registers.flags.c) 0 else 3,
+        .check_nc_1 => self.skip = if (!self.registers.flags.c) 0 else 1,
+        .check_nc_3 => self.skip = if (!self.registers.flags.c) 0 else 3,
+        .check_nz_1 => self.skip = if (!self.registers.flags.z) 0 else 1,
+        .check_nz_3 => self.skip = if (!self.registers.flags.z) 0 else 3,
+        .check_z_1 => self.skip = if (self.registers.flags.z) 0 else 1,
+        .check_z_3 => self.skip = if (self.registers.flags.z) 0 else 3,
+        .ei => self.ei_counter = 2,
+        .di => self.ime = false,
+        .pc_from_rst => self.registers.pc = self.registers.ir & 0b00111000,
+        .pc_from_wz => self.registers.pc = self.wz(),
+        .pc_from_wz_ime => {
+            self.registers.pc = self.wz();
+            self.ime = true;
+        },
+        .af_from_wz => self.registers.set_af(self.wz()),
+        .bc_from_wz => self.registers.set_bc(self.wz()),
+        .de_from_wz => self.registers.set_de(self.wz()),
+        .hl_from_wz => self.registers.set_hl(self.wz()),
+        .sp_from_wz => self.registers.sp = self.wz(),
+        .pc_from_vblank_irq,
+        .pc_from_status_irq,
+        .pc_from_timer_irq,
+        .pc_from_serial_irq,
+        .pc_from_joypad_irq,
+        => |irq| self.registers.pc = @intFromEnum(irq),
+        .prefix_cb => self.bus.prefix_cb = 1,
+        .halt => {
+            if (self.has_pending_interrupt() and !self.ime) {
+                self.registers.pc -%= 1;
+            } else self.bus.halt = 1;
+        },
+        .stop => unreachable,
+        .illegal => unreachable,
+        .none => {},
+    }
+}
+fn apply_data_op(self: *SM83, op: MCycle.Data) void {
+    if (op.is_write()) {
+        self.bus.mreq = 1;
+        self.bus.wr = 1;
+    }
+
+    switch (op) {
+        .none, .wr_alu, .alu => {},
+        .rd_ir => self.registers.ir = self.bus.dbus,
+        .rd_z => self.z = self.bus.dbus,
+        .rd_w => self.w = self.bus.dbus,
+        .wr_a => self.bus.dbus = self.registers.a,
+        .wr_b => self.bus.dbus = self.registers.b,
+        .wr_c => self.bus.dbus = self.registers.c,
+        .wr_d => self.bus.dbus = self.registers.d,
+        .wr_e => self.bus.dbus = self.registers.e,
+        .wr_h => self.bus.dbus = self.registers.h,
+        .wr_l => self.bus.dbus = self.registers.l,
+        .wr_z => self.bus.dbus = self.z,
+        .wr_lsb_af => self.bus.dbus = lsb(self.registers.af()),
+        .wr_lsb_bc => self.bus.dbus = lsb(self.registers.bc()), // TODO this is the same as wr_b, same for the others
+        .wr_lsb_de => self.bus.dbus = lsb(self.registers.de()),
+        .wr_lsb_hl => self.bus.dbus = lsb(self.registers.hl()),
+        .wr_lsb_pc => self.bus.dbus = lsb(self.registers.pc),
+        .wr_msb_af => self.bus.dbus = msb(self.registers.af()),
+        .wr_msb_bc => self.bus.dbus = msb(self.registers.bc()),
+        .wr_msb_de => self.bus.dbus = msb(self.registers.de()),
+        .wr_msb_hl => self.bus.dbus = msb(self.registers.hl()),
+        .wr_msb_pc => self.bus.dbus = msb(self.registers.pc),
+        .wr_pch => self.bus.dbus = msb(self.registers.pc),
+        .wr_pcl => self.bus.dbus = lsb(self.registers.pc),
+        .wr_sph => self.bus.dbus = msb(self.registers.sp),
+        .wr_spl => self.bus.dbus = lsb(self.registers.sp),
+    }
+}
+
+fn gen_inst_tables() InstTable {
+    return .{
+        .no_prefix = gen_inst_table(.no_prefix),
+        .cb_prefix = gen_inst_table(.cb_prefix),
+    };
+}
+
+fn gen_inst_table(comptime prefix: enum { no_prefix, cb_prefix }) [256]Inst {
+    @setEvalBranchQuota(2000);
+
+    const zon = @import("resources/instructions.zon");
+    var table: [256]Inst = @splat(Inst{ .buf = undefined, .len = 0 });
+    const insts = if (prefix == .no_prefix) zon.no_prefix else zon.cb_prefix;
+    for (insts, 0..) |inst, i| {
+        table[i].len = inst.mcycles.len;
+        for (inst.mcycles, 0..) |mcycle, j| {
+            table[i].buf[j] = .{
+                .addr = mcycle.addr,
+                .alu = mcycle.alu_op,
+                .data = mcycle.data,
+                .idu = mcycle.idu_op,
+                .misc = mcycle.misc_op,
+            };
+        }
+    }
+
+    return table;
+}
 
 pub const Registers = struct {
     const Flags = packed struct {
@@ -111,1331 +778,52 @@ pub const Registers = struct {
     pub fn af(self: Registers) u16 {
         return pair(self.a, @bitCast(self.flags));
     }
-    pub fn sethl(self: *Registers, data: u16) void {
+    pub fn set_hl(self: *Registers, data: u16) void {
         self.h = msb(data);
         self.l = lsb(data);
     }
-    pub fn setbc(self: *Registers, data: u16) void {
+    pub fn set_bc(self: *Registers, data: u16) void {
         self.b = msb(data);
         self.c = lsb(data);
     }
-    pub fn setde(self: *Registers, data: u16) void {
+    pub fn set_de(self: *Registers, data: u16) void {
         self.d = msb(data);
         self.e = lsb(data);
     }
-    pub fn setaf(self: *Registers, data: u16) void {
+    pub fn set_af(self: *Registers, data: u16) void {
         self.a = msb(data);
         self.flags = @bitCast(lsb(data) & 0xF0);
     }
 };
 
-pub fn tick(cpu: *SM83, input_bus: Pins) Pins {
-    var bus = input_bus.set(.{ .m1 = 0, .wr = 0, .rd = 0, .mreq = 0 });
-
-    if (cpu.ei_counter > 0) {
-        cpu.ei_counter -= 1;
-        if (cpu.ei_counter == 0) {
-            cpu.ime = true;
-        }
-    }
-
-    if (cpu.cycle == 0) {
-        bus = cpu.service_interrupts(input_bus);
-        cpu.registers.ir = bus.dbus;
-    }
-
-    if (bus.halt == 1) {
-        return bus;
-    }
-
-    const y: u3 = @truncate(cpu.registers.ir >> 3);
-    const z: u3 = @truncate(cpu.registers.ir);
-    if (bus.prefix_cb == 1) {
-        cpu.decode_cb(&bus);
-    } else switch (@as(u11, cpu.cycle) << 8 | cpu.registers.ir) {
-        // NOP
-        inst_state(0x00, 0) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD (imm16), SP
-        inst_state(0o10, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o10, 1) => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o10, 2) => {
-            cpu.w = bus.dbus;
-            bus = mem_write(bus, cpu.wz(), lsb(cpu.registers.sp));
-            cpu.setwz(cpu.wz() +% 1);
-            cpu.cycle += 1;
-        },
-        inst_state(0o10, 3) => {
-            bus = mem_write(bus, cpu.wz(), msb(cpu.registers.sp));
-            cpu.cycle += 1;
-        },
-        inst_state(0o10, 4) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // STOP
-        inst_state(0x10, 0) => {
-            // TODO Is apparently not used in any licensed ROMs, low priority to implement.
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // zig fmt: off
-        // LD r, r'
-        inst_state(0o100, 0)...inst_state(0o105, 0), inst_state(0o107, 0),
-        inst_state(0o110, 0)...inst_state(0o115, 0), inst_state(0o117, 0),
-        inst_state(0o120, 0)...inst_state(0o125, 0), inst_state(0o127, 0),
-        inst_state(0o130, 0)...inst_state(0o135, 0), inst_state(0o137, 0),
-        inst_state(0o140, 0)...inst_state(0o145, 0), inst_state(0o147, 0),
-        inst_state(0o150, 0)...inst_state(0o155, 0), inst_state(0o157, 0),
-        inst_state(0o170, 0)...inst_state(0o175, 0), inst_state(0o177, 0),
-        => {
-            cpu.reg_decode_set(y, cpu.reg_decode_get(z));
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD r, (HL)
-        inst_state(0o106, 0), inst_state(0o116, 0),
-        inst_state(0o126, 0), inst_state(0o136, 0),
-        inst_state(0o146, 0), inst_state(0o156, 0),
-        inst_state(0o176, 0) => {
-            bus = mem_read(bus, cpu.registers.hl());
-            cpu.cycle += 1;
-        },
-        inst_state(0o106, 1), inst_state(0o116, 1),
-        inst_state(0o126, 1), inst_state(0o136, 1),
-        inst_state(0o146, 1), inst_state(0o156, 1),
-        inst_state(0o176, 1) => {
-            cpu.reg_decode_set(y, bus.dbus);
-            bus = cpu.fetch_and_decode(bus);
-        },
-        // zig fmt: on
-
-        // LD (HL), r
-        inst_state(0o160, 0)...inst_state(0o165, 0), inst_state(0o167, 0) => {
-            const reg = cpu.reg_decode_get(z);
-            bus = mem_write(bus, cpu.registers.hl(), reg);
-            cpu.cycle += 1;
-        },
-        inst_state(0o160, 1)...inst_state(0o165, 1), inst_state(0o167, 1) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD r, imm8
-        inst_state(0o06, 0),
-        inst_state(0o16, 0),
-        inst_state(0o26, 0),
-        inst_state(0o36, 0),
-        inst_state(0o46, 0),
-        inst_state(0o56, 0),
-        inst_state(0o76, 0),
-        => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o06, 1),
-        inst_state(0o16, 1),
-        inst_state(0o26, 1),
-        inst_state(0o36, 1),
-        inst_state(0o46, 1),
-        inst_state(0o56, 1),
-        inst_state(0o76, 1),
-        => {
-            cpu.reg_decode_set(y, bus.dbus);
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD (HL), imm8
-        inst_state(0o66, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o66, 1) => {
-            bus = mem_write(bus, cpu.registers.hl(), bus.dbus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o66, 2) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // HALT
-        inst_state(0o166, 0) => {
-            bus.halt = 1;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD (BC), A
-        inst_state(0o02, 0) => {
-            bus = mem_write(bus, cpu.registers.bc(), cpu.registers.a);
-            cpu.cycle += 1;
-        },
-        inst_state(0o02, 1) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-        // LD A, (BC)
-        inst_state(0o12, 0) => {
-            bus = mem_read(bus, cpu.registers.bc());
-            cpu.cycle += 1;
-        },
-        inst_state(0o12, 1) => {
-            cpu.registers.a = bus.dbus;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD (DE), A
-        inst_state(0o22, 0) => {
-            bus = mem_write(bus, cpu.registers.de(), cpu.registers.a);
-            cpu.cycle += 1;
-        },
-        inst_state(0o22, 1) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-        // LD A, (DE)
-        inst_state(0o32, 0) => {
-            bus = mem_read(bus, cpu.registers.de());
-            cpu.cycle += 1;
-        },
-        inst_state(0o32, 1) => {
-            cpu.registers.a = bus.dbus;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD (HL+), A
-        inst_state(0o42, 0) => {
-            const hl = cpu.registers.hl();
-            bus = mem_write(bus, hl, cpu.registers.a);
-            cpu.registers.sethl(hl +% 1);
-            cpu.cycle += 1;
-        },
-        inst_state(0o42, 1) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD A, (HL+)
-        inst_state(0o52, 0) => {
-            const hl = cpu.registers.hl();
-            bus = mem_read(bus, hl);
-            cpu.registers.sethl(hl +% 1);
-            cpu.cycle += 1;
-        },
-        inst_state(0o52, 1) => {
-            cpu.registers.a = bus.dbus;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD (HL-), A
-        inst_state(0o62, 0) => {
-            const hl = cpu.registers.hl();
-            bus = mem_write(bus, hl, cpu.registers.a);
-            cpu.registers.sethl(hl -% 1);
-            cpu.cycle += 1;
-        },
-        inst_state(0o62, 1) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD A, (HL-)
-        inst_state(0o72, 0) => {
-            const hl = cpu.registers.hl();
-            bus = mem_read(bus, hl);
-            cpu.registers.sethl(hl -% 1);
-            cpu.cycle += 1;
-        },
-        inst_state(0o72, 1) => {
-            cpu.registers.a = bus.dbus;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // zig fmt: off
-        // ALU A, r
-        inst_state(0o200, 0)...inst_state(0o205, 0), inst_state(0o207, 0),
-        inst_state(0o210, 0)...inst_state(0o215, 0), inst_state(0o217, 0),
-        inst_state(0o220, 0)...inst_state(0o225, 0), inst_state(0o227, 0),
-        inst_state(0o230, 0)...inst_state(0o235, 0), inst_state(0o237, 0),
-        inst_state(0o240, 0)...inst_state(0o245, 0), inst_state(0o247, 0),
-        inst_state(0o250, 0)...inst_state(0o255, 0), inst_state(0o257, 0),
-        inst_state(0o260, 0)...inst_state(0o265, 0), inst_state(0o267, 0),
-        inst_state(0o270, 0)...inst_state(0o275, 0), inst_state(0o277, 0),
-        => {
-            const reg = cpu.reg_decode_get(z);
-            cpu.alu_decode(y, reg);
-            bus = cpu.fetch_and_decode(bus);
-        },
-        // zig fmt: on
-        // ALU r, (HL)
-        inst_state(0o206, 0),
-        inst_state(0o216, 0),
-        inst_state(0o226, 0),
-        inst_state(0o236, 0),
-        inst_state(0o246, 0),
-        inst_state(0o256, 0),
-        inst_state(0o266, 0),
-        inst_state(0o276, 0),
-        => {
-            bus = mem_read(bus, cpu.registers.hl());
-            cpu.cycle += 1;
-        },
-        inst_state(0o206, 1),
-        inst_state(0o216, 1),
-        inst_state(0o226, 1),
-        inst_state(0o236, 1),
-        inst_state(0o246, 1),
-        inst_state(0o256, 1),
-        inst_state(0o266, 1),
-        inst_state(0o276, 1),
-        => {
-            cpu.alu_decode(y, bus.dbus);
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        inst_state(0o306, 0),
-        inst_state(0o316, 0),
-        inst_state(0o326, 0),
-        inst_state(0o336, 0),
-        inst_state(0o346, 0),
-        inst_state(0o356, 0),
-        inst_state(0o366, 0),
-        inst_state(0o376, 0),
-        => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o306, 1),
-        inst_state(0o316, 1),
-        inst_state(0o326, 1),
-        inst_state(0o336, 1),
-        inst_state(0o346, 1),
-        inst_state(0o356, 1),
-        inst_state(0o366, 1),
-        inst_state(0o376, 1),
-        => {
-            cpu.alu_decode(y, bus.dbus);
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LDH (C), A
-        inst_state(0o342, 0) => {
-            bus = mem_write(bus, pair(0xFF, cpu.registers.c), cpu.registers.a);
-            cpu.cycle += 1;
-        },
-        inst_state(0o342, 1) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD (imm16), A
-        inst_state(0o352, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o352, 1) => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o352, 2) => {
-            cpu.w = bus.dbus;
-            bus = mem_write(bus, cpu.wz(), cpu.registers.a);
-            cpu.cycle += 1;
-        },
-        inst_state(0o352, 3) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LDH A, (C)
-        inst_state(0o362, 0) => {
-            bus = mem_read(bus, pair(0xFF, cpu.registers.c));
-            cpu.cycle += 1;
-        },
-        inst_state(0o362, 1) => {
-            cpu.registers.a = bus.dbus;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD A, (imm16)
-        inst_state(0o372, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o372, 1) => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o372, 2) => {
-            cpu.w = bus.dbus;
-            bus = mem_read(bus, cpu.wz());
-            cpu.cycle += 1;
-        },
-        inst_state(0o372, 3) => {
-            cpu.registers.a = bus.dbus;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LDH (imm8), A
-        inst_state(0o340, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o340, 1) => {
-            bus = mem_write(bus, pair(0xFF, bus.dbus), cpu.registers.a);
-            cpu.cycle += 1;
-        },
-        inst_state(0o340, 2) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // ADD SP, e
-        inst_state(0o350, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o350, 1) => {
-            cpu.z = bus.dbus;
-            const result, const carry = @addWithOverflow(lsb(cpu.registers.sp), cpu.z);
-
-            cpu.registers.flags = .{
-                .z = false,
-                .n = false,
-                .h = half_carry_add(cpu.z, lsb(cpu.registers.sp)) == 1,
-                .c = carry == 1,
-            };
-            const adj: u8 = if (cpu.z & 0x80 == 0) 0x00 else 0xFF;
-            cpu.z = result;
-            cpu.w = msb(cpu.registers.sp) +% adj +% @intFromBool(cpu.registers.flags.c);
-            cpu.cycle += 1;
-        },
-        inst_state(0o350, 2) => {
-            cpu.cycle += 1;
-        },
-        inst_state(0o350, 3) => {
-            cpu.registers.sp = cpu.wz();
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LDH A, (imm8)
-        inst_state(0o360, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o360, 1) => {
-            bus = mem_read(bus, pair(0xFF, bus.dbus));
-            cpu.cycle += 1;
-        },
-        inst_state(0o360, 2) => {
-            cpu.registers.a = bus.dbus;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD HL, SP+e
-        inst_state(0o370, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o370, 1) => {
-            cpu.z = bus.dbus;
-            const lsb_sp = lsb(cpu.registers.sp);
-            const hc = half_carry_add(lsb_sp, cpu.z);
-            _, const carry = @addWithOverflow(lsb_sp, cpu.z);
-
-            cpu.registers.flags.z = false;
-            cpu.registers.flags.n = false;
-            cpu.registers.flags.h = hc == 1;
-            cpu.registers.flags.c = carry == 1;
-
-            cpu.cycle += 1;
-        },
-        inst_state(0o370, 2) => {
-            cpu.registers.sethl(add_signed(cpu.registers.sp, cpu.z));
-
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD SP, HL
-        inst_state(0xF9, 0) => {
-            cpu.registers.sp = cpu.registers.hl();
-            cpu.cycle += 1;
-        },
-        inst_state(0xF9, 1) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD BC, imm16
-        inst_state(0x01, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0x01, 1) => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0x01, 2) => {
-            cpu.w = bus.dbus;
-            cpu.registers.setbc(cpu.wz());
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD DE, imm16
-        inst_state(0x11, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0x11, 1) => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0x11, 2) => {
-            cpu.w = bus.dbus;
-            cpu.registers.setde(cpu.wz());
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD HL, imm16
-        inst_state(0x21, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0x21, 1) => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0x21, 2) => {
-            cpu.w = bus.dbus;
-            cpu.registers.sethl(cpu.wz());
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // LD SP, imm16
-        inst_state(0x31, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0x31, 1) => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0x31, 2) => {
-            cpu.w = bus.dbus;
-            cpu.registers.sp = cpu.wz();
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // ADD HL, rr
-        inst_state(0x09, 0),
-        inst_state(0x19, 0),
-        inst_state(0x29, 0),
-        inst_state(0x39, 0),
-        => {
-            cpu.add_pair_to_hl(@truncate(cpu.registers.ir >> 4));
-            cpu.cycle += 1;
-        },
-        inst_state(0x09, 1),
-        inst_state(0x19, 1),
-        inst_state(0x29, 1),
-        inst_state(0x39, 1),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // DEC rr
-        inst_state(0x0B, 0),
-        inst_state(0x1B, 0),
-        inst_state(0x2B, 0),
-        inst_state(0x3B, 0),
-        => {
-            cpu.dec16(@truncate(cpu.registers.ir >> 4));
-            cpu.cycle += 1;
-        },
-        inst_state(0x0B, 1),
-        inst_state(0x1B, 1),
-        inst_state(0x2B, 1),
-        inst_state(0x3B, 1),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // INC bc
-        inst_state(0x03, 0),
-        inst_state(0x13, 0),
-        inst_state(0x23, 0),
-        inst_state(0x33, 0),
-        => {
-            cpu.inc16(@truncate(cpu.registers.ir >> 4));
-            cpu.cycle += 1;
-        },
-        inst_state(0x03, 1),
-        inst_state(0x13, 1),
-        inst_state(0x23, 1),
-        inst_state(0x33, 1),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // INC r
-        inst_state(0o04, 0),
-        inst_state(0o14, 0),
-        inst_state(0o24, 0),
-        inst_state(0o34, 0),
-        inst_state(0o44, 0),
-        inst_state(0o54, 0),
-        inst_state(0o74, 0),
-        => {
-            var reg = cpu.reg_decode_get(y);
-            cpu.inc(&reg);
-            cpu.reg_decode_set(y, reg);
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // DEC r
-        inst_state(0o05, 0),
-        inst_state(0o15, 0),
-        inst_state(0o25, 0),
-        inst_state(0o35, 0),
-        inst_state(0o45, 0),
-        inst_state(0o55, 0),
-        inst_state(0o75, 0),
-        => {
-            var reg = cpu.reg_decode_get(y);
-            cpu.dec(&reg);
-            cpu.reg_decode_set(y, reg);
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // INC (HL)
-        inst_state(0o64, 0) => {
-            bus = mem_read(bus, cpu.registers.hl());
-            cpu.cycle += 1;
-        },
-        inst_state(0o64, 1) => {
-            cpu.z = bus.dbus;
-            cpu.inc(&cpu.z);
-            bus = mem_write(bus, cpu.registers.hl(), cpu.z);
-            cpu.cycle += 1;
-        },
-        inst_state(0o64, 2) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-        // DEC (HL)
-        inst_state(0o65, 0) => {
-            bus = mem_read(bus, cpu.registers.hl());
-            cpu.cycle += 1;
-        },
-        inst_state(0o65, 1) => {
-            cpu.z = bus.dbus;
-            cpu.dec(&cpu.z);
-            bus = mem_write(bus, cpu.registers.hl(), cpu.z);
-            cpu.cycle += 1;
-        },
-        inst_state(0o65, 2) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // CCF
-        inst_state(0x3F, 0) => {
-            cpu.registers.flags.n = false;
-            cpu.registers.flags.h = false;
-            cpu.registers.flags.c = !cpu.registers.flags.c;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // SCF
-        inst_state(0x37, 0) => {
-            cpu.registers.flags.n = false;
-            cpu.registers.flags.h = false;
-            cpu.registers.flags.c = true;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // DAA
-        inst_state(0x27, 0) => {
-            var offset: u8 = 0;
-
-            const subtract = cpu.registers.flags.n;
-
-            if ((!subtract and cpu.registers.a & 0xF > 0x09) or cpu.registers.flags.h) {
-                offset += 0x06;
-            }
-            if ((!subtract and cpu.registers.a > 0x99) or cpu.registers.flags.c) {
-                offset += 0x60;
-                cpu.registers.flags.c = true;
-            }
-
-            if (subtract) {
-                cpu.registers.a -%= offset;
-            } else {
-                cpu.registers.a +%= offset;
-            }
-
-            cpu.registers.flags.z = cpu.registers.a == 0;
-            cpu.registers.flags.h = false;
-
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // CPL
-        inst_state(0x2F, 0) => {
-            cpu.registers.a = ~cpu.registers.a;
-            cpu.registers.flags.n = true;
-            cpu.registers.flags.h = true;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // RLCA
-        inst_state(0x07, 0) => {
-            cpu.registers.a = cpu.rlc(cpu.registers.a);
-            cpu.registers.flags.z = false;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // RRCA
-        inst_state(0x0F, 0) => {
-            cpu.registers.a = cpu.rrc(cpu.registers.a);
-            cpu.registers.flags.z = false;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // RLA
-        inst_state(0x17, 0) => {
-            cpu.registers.a = cpu.rl(cpu.registers.a);
-            cpu.registers.flags.z = false;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // RRA
-        inst_state(0x1F, 0) => {
-            cpu.registers.a = cpu.rr(cpu.registers.a);
-            cpu.registers.flags.z = false;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // PUSH rr
-        inst_state(0xC5, 0),
-        inst_state(0xD5, 0),
-        inst_state(0xE5, 0),
-        inst_state(0xF5, 0),
-        => {
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0xC5, 1),
-        inst_state(0xD5, 1),
-        inst_state(0xE5, 1),
-        inst_state(0xF5, 1),
-        => {
-            cpu.setwz(cpu.reg_decode2(@truncate(cpu.registers.ir >> 4)));
-            bus = mem_write(bus, cpu.registers.sp, cpu.w);
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0xC5, 2),
-        inst_state(0xD5, 2),
-        inst_state(0xE5, 2),
-        inst_state(0xF5, 2),
-        => {
-            bus = mem_write(bus, cpu.registers.sp, cpu.z);
-            cpu.cycle += 1;
-        },
-        inst_state(0xC5, 3),
-        inst_state(0xD5, 3),
-        inst_state(0xE5, 3),
-        inst_state(0xF5, 3),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // POP rr
-        inst_state(0xC1, 0),
-        inst_state(0xD1, 0),
-        inst_state(0xE1, 0),
-        inst_state(0xF1, 0),
-        => {
-            bus = mem_read(bus, cpu.registers.sp);
-            cpu.registers.sp +%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0xC1, 1),
-        inst_state(0xD1, 1),
-        inst_state(0xE1, 1),
-        inst_state(0xF1, 1),
-        => {
-            cpu.z = bus.dbus;
-            bus = mem_read(bus, cpu.registers.sp);
-            cpu.registers.sp +%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0xC1, 2),
-        inst_state(0xD1, 2),
-        inst_state(0xE1, 2),
-        inst_state(0xF1, 2),
-        => {
-            cpu.w = bus.dbus;
-            cpu.set_reg_decode2(@truncate(cpu.registers.ir >> 4), cpu.wz());
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // JP imm16
-        inst_state(0xC3, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0xC3, 1) => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0xC3, 2) => {
-            cpu.w = bus.dbus;
-            cpu.registers.pc = cpu.wz();
-            cpu.cycle += 1;
-        },
-        inst_state(0xC3, 3) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // JP HL
-        inst_state(0xE9, 0) => {
-            cpu.registers.pc = cpu.registers.hl();
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // JP cond, imm16
-        inst_state(0o302, 0),
-        inst_state(0o312, 0),
-        inst_state(0o322, 0),
-        inst_state(0o332, 0),
-        => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o302, 1),
-        inst_state(0o312, 1),
-        inst_state(0o322, 1),
-        inst_state(0o332, 1),
-        => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            const cond: Cond = @enumFromInt(@as(u2, @truncate(y)));
-            if (!cpu.get_cond(cond)) {
-                cpu.cycle += 1;
-            }
-            cpu.cycle += 1;
-        },
-        inst_state(0o302, 2),
-        inst_state(0o312, 2),
-        inst_state(0o322, 2),
-        inst_state(0o332, 2),
-        => {
-            cpu.w = bus.dbus;
-            cpu.registers.pc = cpu.wz();
-            cpu.cycle += 1;
-        },
-        inst_state(0o302, 3),
-        inst_state(0o312, 3),
-        inst_state(0o322, 3),
-        inst_state(0o332, 3),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // JP e
-        inst_state(0o30, 0) => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o30, 1) => {
-            cpu.registers.pc = add_signed(cpu.registers.pc, bus.dbus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o30, 2) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // JP cond, e
-        inst_state(0o40, 0),
-        inst_state(0o50, 0),
-        inst_state(0o60, 0),
-        inst_state(0o70, 0),
-        => {
-            bus = cpu.fetch_pc(bus);
-
-            const cond: Cond = @enumFromInt(@as(u2, @truncate(y)));
-            if (!cpu.get_cond(cond)) {
-                cpu.cycle += 1;
-            }
-            cpu.cycle += 1;
-        },
-        inst_state(0o40, 1),
-        inst_state(0o50, 1),
-        inst_state(0o60, 1),
-        inst_state(0o70, 1),
-        => {
-            cpu.z = bus.dbus;
-            cpu.registers.pc = add_signed(cpu.registers.pc, cpu.z);
-            cpu.cycle += 1;
-        },
-        inst_state(0o40, 2),
-        inst_state(0o50, 2),
-        inst_state(0o60, 2),
-        inst_state(0o70, 2),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // CALL imm16
-        inst_state(0o315, 0),
-        => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o315, 1),
-        => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o315, 2),
-        => {
-            cpu.w = bus.dbus;
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0o315, 3),
-        => {
-            bus = mem_write(bus, cpu.registers.sp, msb(cpu.registers.pc));
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0o315, 4),
-        => {
-            bus = mem_write(bus, cpu.registers.sp, lsb(cpu.registers.pc));
-            cpu.registers.pc = cpu.wz();
-            cpu.cycle += 1;
-        },
-        inst_state(0o315, 5),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // CALL cond, imm16
-        inst_state(0o304, 0),
-        inst_state(0o314, 0),
-        inst_state(0o324, 0),
-        inst_state(0o334, 0),
-        => {
-            bus = cpu.fetch_pc(bus);
-            cpu.cycle += 1;
-        },
-        inst_state(0o304, 1),
-        inst_state(0o314, 1),
-        inst_state(0o324, 1),
-        inst_state(0o334, 1),
-        => {
-            cpu.z = bus.dbus;
-            bus = cpu.fetch_pc(bus);
-            const cond: Cond = @enumFromInt(@as(u2, @truncate(y)));
-            if (!cpu.get_cond(cond)) {
-                cpu.cycle += 3;
-            }
-            cpu.cycle += 1;
-        },
-        inst_state(0o304, 2),
-        inst_state(0o314, 2),
-        inst_state(0o324, 2),
-        inst_state(0o334, 2),
-        => {
-            cpu.w = bus.dbus;
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0o304, 3),
-        inst_state(0o314, 3),
-        inst_state(0o324, 3),
-        inst_state(0o334, 3),
-        => {
-            bus = mem_write(bus, cpu.registers.sp, msb(cpu.registers.pc));
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0o304, 4),
-        inst_state(0o314, 4),
-        inst_state(0o324, 4),
-        inst_state(0o334, 4),
-        => {
-            bus = mem_write(bus, cpu.registers.sp, lsb(cpu.registers.pc));
-            cpu.registers.pc = cpu.wz();
-            cpu.cycle += 1;
-        },
-        inst_state(0o304, 5),
-        inst_state(0o314, 5),
-        inst_state(0o324, 5),
-        inst_state(0o334, 5),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // RET
-        inst_state(0xC9, 0) => {
-            bus = mem_read(bus, cpu.registers.sp);
-            cpu.registers.sp +%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0xC9, 1) => {
-            cpu.z = bus.dbus;
-            bus = mem_read(bus, cpu.registers.sp);
-            cpu.registers.sp +%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0xC9, 2) => {
-            cpu.w = bus.dbus;
-            cpu.registers.pc = cpu.wz();
-            cpu.cycle += 1;
-        },
-        inst_state(0xC9, 3) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // RET cond
-        inst_state(0o300, 0),
-        inst_state(0o310, 0),
-        inst_state(0o320, 0),
-        inst_state(0o330, 0),
-        => {
-            const cond: Cond = @enumFromInt(@as(u2, @truncate(y)));
-            if (!cpu.get_cond(cond)) {
-                cpu.cycle += 4;
-            } else {
-                cpu.cycle += 1;
-            }
-        },
-        inst_state(0o300, 1),
-        inst_state(0o310, 1),
-        inst_state(0o320, 1),
-        inst_state(0o330, 1),
-        => {
-            bus = mem_read(bus, cpu.registers.sp);
-            cpu.registers.sp +%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0o300, 2),
-        inst_state(0o310, 2),
-        inst_state(0o320, 2),
-        inst_state(0o330, 2),
-        => {
-            cpu.z = bus.dbus;
-            bus = mem_read(bus, cpu.registers.sp);
-            cpu.registers.sp +%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0o300, 3),
-        inst_state(0o310, 3),
-        inst_state(0o320, 3),
-        inst_state(0o330, 3),
-        => {
-            cpu.w = bus.dbus;
-            cpu.registers.pc = cpu.wz();
-            cpu.cycle += 1;
-        },
-        inst_state(0o300, 4),
-        inst_state(0o310, 4),
-        inst_state(0o320, 4),
-        inst_state(0o330, 4),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // RETI
-        inst_state(0xD9, 0) => {
-            bus = mem_read(bus, cpu.registers.sp);
-            cpu.registers.sp +%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0xD9, 1) => {
-            cpu.z = bus.dbus;
-            bus = mem_read(bus, cpu.registers.sp);
-            cpu.registers.sp +%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0xD9, 2) => {
-            cpu.w = bus.dbus;
-            cpu.registers.pc = cpu.wz();
-            cpu.ime = true;
-            cpu.cycle += 1;
-        },
-        inst_state(0xD9, 3) => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // RST
-        inst_state(0o307, 0),
-        inst_state(0o317, 0),
-        inst_state(0o327, 0),
-        inst_state(0o337, 0),
-        inst_state(0o347, 0),
-        inst_state(0o357, 0),
-        inst_state(0o367, 0),
-        inst_state(0o377, 0),
-        => {
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0o307, 1),
-        inst_state(0o317, 1),
-        inst_state(0o327, 1),
-        inst_state(0o337, 1),
-        inst_state(0o347, 1),
-        inst_state(0o357, 1),
-        inst_state(0o367, 1),
-        inst_state(0o377, 1),
-        => {
-            bus = mem_write(bus, cpu.registers.sp, msb(cpu.registers.pc));
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(0o307, 2),
-        inst_state(0o317, 2),
-        inst_state(0o327, 2),
-        inst_state(0o337, 2),
-        inst_state(0o347, 2),
-        inst_state(0o357, 2),
-        inst_state(0o367, 2),
-        inst_state(0o377, 2),
-        => {
-            bus = mem_write(bus, cpu.registers.sp, lsb(cpu.registers.pc));
-            cpu.registers.pc = @as(u8, y) * 8;
-            cpu.cycle += 1;
-        },
-        inst_state(0o307, 3),
-        inst_state(0o317, 3),
-        inst_state(0o327, 3),
-        inst_state(0o337, 3),
-        inst_state(0o347, 3),
-        inst_state(0o357, 3),
-        inst_state(0o367, 3),
-        inst_state(0o377, 3),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // EI
-        inst_state(0xFB, 0) => {
-            cpu.ei_counter = 2;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        // DI
-        inst_state(0xF3, 0) => {
-            cpu.ime = false;
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        inst_state(0xCB, 0) => {
-            bus = cpu.fetch_and_decode_extended(bus);
-        },
-
-        // TODO not sure how accurate this is
-        // NOP before ISR https://gist.github.com/SonoSooS/c0055300670d678b5ae8433e20bea595#halt
-        inst_state(Interrupts.vblank, 0),
-        inst_state(Interrupts.status, 0),
-        inst_state(Interrupts.timer, 0),
-        inst_state(Interrupts.serial, 0),
-        inst_state(Interrupts.joypad, 0),
-        => {
-            cpu.registers.pc -= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(Interrupts.vblank, 1),
-        inst_state(Interrupts.status, 1),
-        inst_state(Interrupts.timer, 1),
-        inst_state(Interrupts.serial, 1),
-        inst_state(Interrupts.joypad, 1),
-        => {
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inst_state(Interrupts.vblank, 2),
-        inst_state(Interrupts.status, 2),
-        inst_state(Interrupts.timer, 2),
-        inst_state(Interrupts.serial, 2),
-        inst_state(Interrupts.joypad, 2),
-        => {
-            bus = mem_write(bus, cpu.registers.sp, msb(cpu.registers.pc));
-            cpu.registers.sp -%= 1;
-            cpu.cycle += 1;
-        },
-        inline inst_state(Interrupts.vblank, 3),
-        inst_state(Interrupts.status, 3),
-        inst_state(Interrupts.timer, 3),
-        inst_state(Interrupts.serial, 3),
-        inst_state(Interrupts.joypad, 3),
-        => |interrupt| {
-            const irq_addr: u16 = comptime switch (interrupt & 0xFF) {
-                Interrupts.vblank => 0x0040,
-                Interrupts.status => 0x0048,
-                Interrupts.timer => 0x0050,
-                Interrupts.serial => 0x0058,
-                Interrupts.joypad => 0x0060,
-                else => unreachable,
-            };
-
-            bus = mem_write(bus, cpu.registers.sp, lsb(cpu.registers.pc));
-            cpu.registers.pc = irq_addr;
-            cpu.cycle += 1;
-        },
-        inst_state(Interrupts.vblank, 4),
-        inst_state(Interrupts.status, 4),
-        inst_state(Interrupts.timer, 4),
-        inst_state(Interrupts.serial, 4),
-        inst_state(Interrupts.joypad, 4),
-        => {
-            bus = cpu.fetch_and_decode(bus);
-        },
-
-        else => unreachable,
-    }
-
-    return bus;
-}
-
-fn decode_cb(cpu: *SM83, bus: *Pins) void {
-    const op: u5 = @truncate(cpu.registers.ir >> 3);
-    const reg_idx: u3 = @truncate(cpu.registers.ir);
-
-    const x: u2 = @truncate(op >> 3);
-    const y: u3 = @truncate(op);
-
-    if (reg_idx == 6) {
-        // Bit instructions are one cycle faster than other CB-instrutions, so
-        // we give them special treatment
-        if (x == 1) {
-            switch (cpu.cycle) {
-                0 => {
-                    bus.* = mem_read(bus.*, cpu.registers.hl());
-                    cpu.cycle += 1;
-                },
-                1 => {
-                    cpu.bit(bus.dbus, y);
-                    bus.* = cpu.fetch_and_decode(bus.*);
-                },
-                else => unreachable,
-            }
-        } else switch (cpu.cycle) {
-            0 => {
-                bus.* = mem_read(bus.*, cpu.registers.hl());
-                cpu.cycle += 1;
-            },
-            1 => {
-                const result = cpu.apply_cb_op(op, bus.dbus);
-                bus.* = mem_write(bus.*, cpu.registers.hl(), result);
-                cpu.cycle += 1;
-            },
-            2 => {
-                bus.* = cpu.fetch_and_decode(bus.*);
-            },
-            else => unreachable,
-        }
-    } else {
-        const reg = cpu.reg_decode_get(reg_idx);
-        const updated_reg = cpu.apply_cb_op(op, reg);
-        cpu.reg_decode_set(reg_idx, updated_reg);
-        bus.* = cpu.fetch_and_decode(bus.*);
-    }
-}
-
-fn apply_cb_op(cpu: *SM83, op: u5, reg: u8) u8 {
-    return switch (op) {
-        0 => cpu.rlc(reg),
-        1 => cpu.rrc(reg),
-        2 => cpu.rl(reg),
-        3 => cpu.rr(reg),
-        4 => cpu.sla(reg),
-        5 => cpu.sra(reg),
-        6 => cpu.swap(reg),
-        7 => cpu.srl(reg),
-        8...15 => blk: {
-            cpu.bit(reg, @truncate(op - 8));
-            break :blk reg;
-        },
-        16...23 => cpu.res(reg, @truncate(op - 16)),
-        24...31 => cpu.set(reg, @truncate(op - 24)),
+fn reg8_from_idx(self: *SM83, idx: u3) *u8 {
+    return switch (idx) {
+        0b000 => &self.registers.b,
+        0b001 => &self.registers.c,
+        0b010 => &self.registers.d,
+        0b011 => &self.registers.e,
+        0b100 => &self.registers.h,
+        0b101 => &self.registers.l,
+        0b110 => undefined,
+        0b111 => &self.registers.a,
     };
 }
 
-fn reg_decode_get(cpu: *SM83, reg_idx: u3) u8 {
-    return switch (reg_idx) {
-        0b000 => cpu.registers.b,
-        0b001 => cpu.registers.c,
-        0b010 => cpu.registers.d,
-        0b011 => cpu.registers.e,
-        0b100 => cpu.registers.h,
-        0b101 => cpu.registers.l,
-        0b110 => unreachable,
-        0b111 => cpu.registers.a,
+fn get_reg16_from_idx(self: *SM83, idx: u2) u16 {
+    return switch (idx) {
+        0b00 => self.registers.bc(),
+        0b01 => self.registers.de(),
+        0b10 => self.registers.hl(),
+        0b11 => self.registers.sp,
     };
 }
 
-fn reg_decode_set(cpu: *SM83, reg_idx: u3, data: u8) void {
-    switch (reg_idx) {
-        0b000 => cpu.registers.b = data,
-        0b001 => cpu.registers.c = data,
-        0b010 => cpu.registers.d = data,
-        0b011 => cpu.registers.e = data,
-        0b100 => cpu.registers.h = data,
-        0b101 => cpu.registers.l = data,
-        0b110 => unreachable,
-        0b111 => cpu.registers.a = data,
-    }
-}
-
-fn reg_decode2(cpu: SM83, reg_idx: u2) u16 {
-    return switch (reg_idx) {
-        0b00 => cpu.registers.bc(),
-        0b01 => cpu.registers.de(),
-        0b10 => cpu.registers.hl(),
-        0b11 => cpu.registers.af(),
-    };
-}
-
-fn set_reg_decode2(cpu: *SM83, reg_idx: u2, data: u16) void {
-    switch (reg_idx) {
-        0b00 => cpu.registers.setbc(data),
-        0b01 => cpu.registers.setde(data),
-        0b10 => cpu.registers.sethl(data),
-        0b11 => cpu.registers.setaf(data),
-    }
-}
-
-const Cond = enum { NZ, Z, NC, C };
-
-fn get_cond(cpu: SM83, cond_idx: Cond) bool {
-    return switch (cond_idx) {
-        .NZ => !cpu.registers.flags.z,
-        .Z => cpu.registers.flags.z,
-        .NC => !cpu.registers.flags.c,
-        .C => cpu.registers.flags.c,
-    };
-}
-
-fn alu_decode(cpu: *SM83, alu_op: u3, reg: u8) void {
-    switch (alu_op) {
-        0 => cpu.add(reg),
-        1 => cpu.adc(reg),
-        2 => cpu.sub(reg),
-        3 => cpu.sbc(reg),
-        4 => cpu.@"and"(reg),
-        5 => cpu.xor(reg),
-        6 => cpu.@"or"(reg),
-        7 => cpu.cp(reg),
+fn set_reg16_from_idx(self: *SM83, idx: u2, data: u16) void {
+    switch (idx) {
+        0b00 => self.registers.set_bc(data),
+        0b01 => self.registers.set_de(data),
+        0b10 => self.registers.set_hl(data),
+        0b11 => self.registers.set_af(data),
     }
 }
 
@@ -1452,257 +840,108 @@ fn setwz(cpu: *SM83, data: u16) void {
     cpu.z = lsb(data);
 }
 
-fn half_carry_add(reg: u8, num: u8) u1 {
-    return @intFromBool((num & 0xF) + (reg & 0xF) > 0xF);
+fn msb(data: u16) u8 {
+    return @truncate(data >> 8);
+}
+fn lsb(data: u16) u8 {
+    return @truncate(data);
 }
 
-fn half_carry_sub(reg: u8, num: u8) u1 {
-    return @intFromBool(reg & 0xF < num & 0xF);
-}
-
-fn add_signed(dreg: u16, e: u8) u16 {
-    const signed_e: i8 = @bitCast(e);
-    const sign_extended: u16 = @bitCast(@as(i16, signed_e));
-    return dreg +% sign_extended;
-}
-
-fn mem_read(bus: Pins, addr: u16) Pins {
-    return bus.set(.{
-        .abus = addr,
-        .rd = 1,
-        .mreq = 1,
-    });
-}
-
-fn mem_write(bus: Pins, addr: u16, data: u8) Pins {
-    return bus.set(.{
-        .abus = addr,
-        .dbus = data,
-        .wr = 1,
-        .mreq = 1,
-    });
-}
-
-/// Fetches the next instruction opcode, and resets the cycle counter.
-fn fetch_and_decode(cpu: *SM83, bus: Pins) Pins {
-    cpu.cycle = 0;
-    defer cpu.registers.pc +%= 1;
-    return bus.set(.{
-        .abus = cpu.registers.pc,
-        .mreq = 1,
-        .rd = 1,
-        .m1 = 1,
-        .prefix_cb = 0,
-    });
-}
-
-// TODO Halt bug
-fn service_interrupts(cpu: *SM83, input_bus: Pins) Pins {
-    var bus = input_bus;
-    if (bus.int.to_byte() & cpu.ie.to_byte() & 0x1F != 0) {
-        bus.halt = 0;
-    }
-    if (cpu.ime) {
-        inline for (@typeInfo(IRMask).@"struct".fields) |struct_field| {
-            const name = struct_field.name;
-            if (comptime std.mem.eql(u8, name, "unused")) continue;
-            const if_field = @field(bus.int, name);
-            const ie_field = @field(cpu.ie, name);
-            if (if_field & ie_field == 1) {
-                const interrupt = @field(Interrupts, name);
-                @field(bus.int, name) = 0;
-                cpu.ime = false;
-                return bus.set(.{
-                    .dbus = interrupt,
-                    .mreq = 0,
-                    .wr = 0,
-                    .rd = 0,
-                    .m1 = 0,
-                    .prefix_cb = 0,
-                });
-            }
-        }
-    }
-    return bus;
-}
-
-fn fetch_and_decode_extended(cpu: *SM83, bus: Pins) Pins {
-    cpu.cycle = 0;
-    defer cpu.registers.pc +%= 1;
-    return bus.set(.{
-        .abus = cpu.registers.pc,
-        .mreq = 1,
-        .rd = 1,
-        .m1 = 1,
-        .prefix_cb = 1,
-    });
-}
-
-fn fetch_pc(cpu: *SM83, bus: Pins) Pins {
-    defer cpu.registers.pc += 1;
-    return mem_read(bus, cpu.registers.pc);
-}
-
-fn add(cpu: *SM83, operand: u8) void {
-    const a = cpu.registers.a;
-    const result, const carry = @addWithOverflow(a, operand);
-    cpu.registers.a = result;
+fn add(cpu: *SM83, reg: u8, operand: u8) u8 {
+    const result, const carry = @addWithOverflow(reg, operand);
     cpu.registers.flags = .{
         .z = result == 0,
         .n = false,
-        .h = (a & 0x0F) + (operand & 0x0F) > 0x0F,
+        .h = (reg & 0x0F) + (operand & 0x0F) > 0x0F,
         .c = carry == 1,
     };
+    return result;
 }
 
-fn adc(cpu: *SM83, operand: u8) void {
-    const a: u16 = cpu.registers.a;
+fn adc(cpu: *SM83, reg: u8, operand: u8) u8 {
     const carry = @intFromBool(cpu.registers.flags.c);
-    const result: u16 = a +% operand +% carry;
-    cpu.registers.a = @truncate(result);
+    const result, const c = addWithOverflow3(reg, operand, carry);
     cpu.registers.flags = .{
-        .z = cpu.registers.a == 0,
+        .z = result & 0xFF == 0,
         .n = false,
-        .h = (a & 0x0F) + (operand & 0x0F) + carry > 0x0F,
-        .c = result > 0xFF,
+        .h = (reg & 0x0F) + (operand & 0x0F) + carry > 0x0F,
+        .c = c == 1,
     };
+    return @truncate(result);
 }
 
-fn sub(cpu: *SM83, operand: u8) void {
-    const a = cpu.registers.a;
-    const result = a -% operand;
-    cpu.registers.a = result;
+fn sub(cpu: *SM83, reg: u8, operand: u8) u8 {
+    const result = reg -% operand;
     cpu.registers.flags = .{
         .z = result == 0,
         .n = true,
-        .h = (a & 0x0F) < (operand & 0x0F),
-        .c = a < operand,
+        .h = (reg & 0x0F) < (operand & 0x0F),
+        .c = reg < operand,
     };
+    return result;
 }
 
-fn sbc(cpu: *SM83, operand: u8) void {
-    const a: u16 = cpu.registers.a;
+fn sbc(cpu: *SM83, reg: u8, operand: u8) u8 {
     const carry = @intFromBool(cpu.registers.flags.c);
-    const result = a -% operand -% carry;
-    cpu.registers.a = @truncate(result);
-    cpu.registers.flags = .{
-        .z = cpu.registers.a == 0,
-        .n = true,
-        .h = (a & 0x0F) < (operand & 0x0F) + carry,
-        .c = a < @as(u16, operand) + carry,
-    };
-}
-
-fn cp(cpu: *SM83, comparand: u8) void {
-    const a = cpu.registers.a;
-    const result = a -% comparand;
+    const result, const c = subWithOverflow3(reg, operand, carry);
     cpu.registers.flags = .{
         .z = result == 0,
         .n = true,
-        .h = (a & 0x0F) < (comparand & 0x0F),
-        .c = a < comparand,
+        .h = (reg & 0x0F) < (operand & 0x0F) + carry,
+        .c = c == 1,
     };
+    return result;
 }
 
-fn @"and"(cpu: *SM83, operand: u8) void {
-    cpu.registers.a &= operand;
+fn cp(cpu: *SM83, reg: u8, comparand: u8) u8 {
+    const result = reg -% comparand;
     cpu.registers.flags = .{
-        .z = cpu.registers.a == 0,
+        .z = result == 0,
+        .n = true,
+        .h = (reg & 0x0F) < (comparand & 0x0F),
+        .c = reg < comparand,
+    };
+    return reg;
+}
+
+fn @"and"(cpu: *SM83, reg: u8, operand: u8) u8 {
+    const result = reg & operand;
+    cpu.registers.flags = .{
+        .z = result == 0,
         .n = false,
         .h = true,
         .c = false,
     };
+    return result;
 }
 
-fn @"or"(cpu: *SM83, operand: u8) void {
-    cpu.registers.a |= operand;
+fn @"or"(cpu: *SM83, reg: u8, operand: u8) u8 {
+    const result = reg | operand;
     cpu.registers.flags = .{
-        .z = cpu.registers.a == 0,
+        .z = result == 0,
         .n = false,
         .h = false,
         .c = false,
     };
+    return result;
 }
 
-fn xor(cpu: *SM83, operand: u8) void {
-    cpu.registers.a ^= operand;
+fn xor(cpu: *SM83, reg: u8, operand: u8) u8 {
+    const result = reg ^ operand;
     cpu.registers.flags = .{
-        .z = cpu.registers.a == 0,
+        .z = result == 0,
         .n = false,
         .h = false,
         .c = false,
     };
-}
-
-fn inc(cpu: *SM83, reg: *u8) void {
-    const hc = half_carry_add(reg.*, 1);
-    reg.* +%= 1;
-    cpu.registers.flags.z = reg.* == 0;
-    cpu.registers.flags.n = false;
-    cpu.registers.flags.h = hc == 1;
-}
-
-fn dec(cpu: *SM83, reg: *u8) void {
-    const hc = half_carry_sub(reg.*, 1);
-    reg.* -%= 1;
-    cpu.registers.flags.z = reg.* == 0;
-    cpu.registers.flags.n = true;
-    cpu.registers.flags.h = hc == 1;
-}
-
-fn rlc(cpu: *SM83, reg: u8) u8 {
-    var result, const carry = @shlWithOverflow(reg, 1);
-    result |= carry;
-    cpu.registers.flags = .{
-        .z = result == 0,
-        .n = false,
-        .h = false,
-        .c = carry == 1,
-    };
     return result;
 }
 
-fn rrc(cpu: *SM83, reg: u8) u8 {
-    const carry: u8 = reg & 1;
-    const result = (reg >> 1) | (carry << 7);
-    cpu.registers.flags = .{
-        .z = result == 0,
-        .n = false,
-        .h = false,
-        .c = carry == 1,
-    };
-    return result;
-}
-
-fn rl(cpu: *SM83, reg: u8) u8 {
-    var result, const carry = @shlWithOverflow(reg, 1);
-    result |= @intFromBool(cpu.registers.flags.c);
-    cpu.registers.flags = .{
-        .z = result == 0,
-        .n = false,
-        .h = false,
-        .c = carry == 1,
-    };
-    return result;
-}
-
-fn rr(cpu: *SM83, reg: u8) u8 {
-    const carry: u8 = reg & 1;
-    const old_carry: u8 = @intFromBool(cpu.registers.flags.c);
-    const result = (reg >> 1) | (old_carry << 7);
-    cpu.registers.flags = .{
-        .z = result == 0,
-        .n = false,
-        .h = false,
-        .c = carry == 1,
-    };
-    return result;
-}
-
-fn bit(cpu: *SM83, r: u8, idx: u3) void {
+fn bit(cpu: *SM83, r: u8, idx: u3) u8 {
     cpu.registers.flags.z = (r >> idx) & 1 == 0;
     cpu.registers.flags.n = false;
     cpu.registers.flags.h = true;
+    return r;
 }
 
 fn res(_: *SM83, r: u8, idx: u3) u8 {
@@ -1711,6 +950,78 @@ fn res(_: *SM83, r: u8, idx: u3) u8 {
 
 fn set(_: *SM83, r: u8, idx: u3) u8 {
     return r | (@as(u8, 1)) << idx;
+}
+
+fn daa(self: *SM83) void {
+    var offset: u8 = 0;
+
+    const subtract = self.registers.flags.n;
+
+    if ((!subtract and self.registers.a & 0xF > 0x09) or self.registers.flags.h) {
+        offset += 0x06;
+    }
+    if ((!subtract and self.registers.a > 0x99) or self.registers.flags.c) {
+        offset += 0x60;
+        self.registers.flags.c = true;
+    }
+
+    if (subtract) {
+        self.registers.a -%= offset;
+    } else {
+        self.registers.a +%= offset;
+    }
+
+    self.registers.flags.z = self.registers.a == 0;
+    self.registers.flags.h = false;
+}
+
+fn rlc(self: *SM83, reg: u8) u8 {
+    var result, const carry = @shlWithOverflow(reg, 1);
+    result |= carry;
+    self.registers.flags = .{
+        .z = result == 0,
+        .n = false,
+        .h = false,
+        .c = carry == 1,
+    };
+    return result;
+}
+
+fn rrc(self: *SM83, reg: u8) u8 {
+    const carry: u8 = reg & 1;
+    const result = (reg >> 1) | (carry << 7);
+    self.registers.flags = .{
+        .z = result == 0,
+        .n = false,
+        .h = false,
+        .c = carry == 1,
+    };
+    return result;
+}
+
+fn rl(self: *SM83, reg: u8) u8 {
+    var result, const carry = @shlWithOverflow(reg, 1);
+    result |= @intFromBool(self.registers.flags.c);
+    self.registers.flags = .{
+        .z = result == 0,
+        .n = false,
+        .h = false,
+        .c = carry == 1,
+    };
+    return result;
+}
+
+fn rr(self: *SM83, reg: u8) u8 {
+    const carry: u8 = reg & 1;
+    const old_carry: u8 = @intFromBool(self.registers.flags.c);
+    const result = (reg >> 1) | (old_carry << 7);
+    self.registers.flags = .{
+        .z = result == 0,
+        .n = false,
+        .h = false,
+        .c = carry == 1,
+    };
+    return result;
 }
 
 fn sla(cpu: *SM83, r: u8) u8 {
@@ -1762,55 +1073,47 @@ fn srl(cpu: *SM83, r: u8) u8 {
     return result;
 }
 
-fn inc16(cpu: *SM83, reg_pair_idx: u2) void {
-    switch (reg_pair_idx) {
-        0 => {
-            cpu.registers.setbc(cpu.registers.bc() +% 1);
-        },
-        1 => {
-            cpu.registers.setde(cpu.registers.de() +% 1);
-        },
-        2 => {
-            cpu.registers.sethl(cpu.registers.hl() +% 1);
-        },
-        3 => {
-            cpu.registers.sp +%= 1;
-        },
-    }
-}
-
-fn dec16(cpu: *SM83, reg_pair_idx: u2) void {
-    switch (reg_pair_idx) {
-        0 => cpu.registers.setbc(cpu.registers.bc() -% 1),
-        1 => cpu.registers.setde(cpu.registers.de() -% 1),
-        2 => cpu.registers.sethl(cpu.registers.hl() -% 1),
-        3 => cpu.registers.sp -%= 1,
-    }
-}
-
-fn add_pair_to_hl(cpu: *SM83, reg_pair_idx: u2) void {
-    const reg = switch (reg_pair_idx) {
-        0 => cpu.registers.bc(),
-        1 => cpu.registers.de(),
-        2 => cpu.registers.hl(),
-        3 => cpu.registers.sp,
-    };
-    const hl = cpu.registers.hl();
-    const result, const carry = @addWithOverflow(reg, hl);
-    cpu.registers.sethl(result);
-
+fn inc(cpu: *SM83, reg: *u8) void {
+    const hc = half_carry_add(reg.*, 1);
+    reg.* +%= 1;
+    cpu.registers.flags.z = reg.* == 0;
     cpu.registers.flags.n = false;
-    cpu.registers.flags.h = (reg & 0x0FFF) +% (hl & 0x0FFF) > 0x0FFF;
-    cpu.registers.flags.c = carry == 1;
+    cpu.registers.flags.h = hc == 1;
 }
 
-fn inst_state(comptime inst: u8, comptime cycle: u3) u11 {
-    return @as(u11, cycle) << 8 | inst;
+fn dec(cpu: *SM83, reg: *u8) void {
+    const hc = half_carry_sub(reg.*, 1);
+    reg.* -%= 1;
+    cpu.registers.flags.z = reg.* == 0;
+    cpu.registers.flags.n = true;
+    cpu.registers.flags.h = hc == 1;
 }
 
-fn msb(data: u16) u8 {
-    return @truncate(data >> 8);
+fn half_carry_add(reg: u8, num: u8) u1 {
+    return @intFromBool((num & 0xF) + (reg & 0xF) > 0xF);
 }
-fn lsb(data: u16) u8 {
-    return @truncate(data);
+
+fn half_carry_sub(reg: u8, num: u8) u1 {
+    return @intFromBool(reg & 0xF < num & 0xF);
+}
+
+fn adc_sph_adj(self: *const SM83) u8 {
+    const adj: u8 = if (self.z & 0x80 == 0) 0x00 else 0xFF;
+    return addWithOverflow3(
+        msb(self.registers.sp),
+        adj,
+        @intFromBool(self.registers.flags.c),
+    ).@"0";
+}
+
+fn addWithOverflow3(a: u8, b: u8, c: u1) struct { u8, u1 } {
+    const add_a_b, const of1 = @addWithOverflow(a, b);
+    const result, const of2 = @addWithOverflow(add_a_b, c);
+    return .{ result, of1 + of2 };
+}
+
+fn subWithOverflow3(a: u8, b: u8, c: u1) struct { u8, u1 } {
+    const sub_a_b, const of1 = @subWithOverflow(a, b);
+    const result, const of2 = @subWithOverflow(sub_a_b, c);
+    return .{ result, of1 + of2 };
 }

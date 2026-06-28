@@ -89,24 +89,16 @@ pub fn deinit(self: *GB, allocator: Allocator) void {
 }
 
 pub fn tick_tcycle(self: *GB) void {
+    const prev_timer = self.timer;
     self.sm83.tick_tcycle();
     const ppu_bus = self.ppu.dot();
-    const timer_bus = self.timer.tick(self.is_writing_to_tima());
     self.handle_oam_dma();
-    self.handle_buses(&self.sm83.bus, ppu_bus, timer_bus);
+    self.handle_cpu_bus(&self.sm83.bus);
+    self.handle_ppu_bus(ppu_bus);
+    const timer_bus = self.timer.tick(self.is_writing_to_tima(), prev_timer);
+    self.handle_timer_bus(timer_bus);
 
     self.cycles +%= 1;
-}
-
-fn handle_buses(
-    self: *GB,
-    cpu_bus: *SM83.Bus,
-    ppu_bus: PPU.Bus,
-    timer_bus: Timer.Bus,
-) void {
-    self.handle_cpu_bus(cpu_bus);
-    self.handle_ppu_bus(ppu_bus);
-    self.handle_timer_bus(timer_bus);
 }
 
 fn handle_cpu_bus(self: *GB, bus: *SM83.Bus) void {

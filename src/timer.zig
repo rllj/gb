@@ -34,9 +34,9 @@ pub const Bus = struct {
 pub fn tick(
     self: *Timer,
     tima_write: bool,
+    prev_timer: Timer,
 ) Bus {
     var events: Bus = .{};
-    const prev_timer = self.*;
 
     self.sysclk_lo, const carry = @addWithOverflow(self.sysclk_lo, 1);
     self.div +%= carry;

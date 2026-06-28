@@ -44,7 +44,7 @@ const Joypad = packed struct {
     start_down: u1,
     dpad: u1,
     buttons: u1,
-    unused: u2,
+    unused: u2 = 0b11,
 
     pub fn to_byte(self: Joypad) u8 {
         return @bitCast(self);
@@ -70,7 +70,7 @@ pub fn init(allocator: Allocator, cartridge: Cartridge) !GB {
     @memset(memory[0xFF27..0xFF40], 0xFF);
 
     memory[SERIAL_TRANSFER] = 0x00;
-    memory[BANK] = 0x00;
+    memory[BANK] = 0xFE;
     memory[SERIAL_CONTROL] = 0x7E;
 
     return .{
@@ -220,7 +220,7 @@ fn write_io(self: *GB, addr: u16, data: u8) void {
             self.joyp.dpad = enable_dpad;
         },
         BANK => self.memory[BANK] = 0xFE | (data & 1),
-        else => self.write_ram(addr, data),
+        else => {},
     }
 }
 
@@ -310,7 +310,7 @@ fn read_io(self: *GB, addr: u16) u8 {
                 self.joyp.select_up = @intFromBool(!self.buttons.up);
                 self.joyp.start_down = @intFromBool(!self.buttons.down);
             } else {
-                self.joyp = @bitCast(@as(u8, 0x3F));
+                self.joyp = @bitCast(@as(u8, 0xFF));
             }
 
             break :blk self.joyp.to_byte();
@@ -351,7 +351,7 @@ fn read_if(self: *GB) u8 {
 }
 
 fn read_ie(self: *GB) u8 {
-    return @as(u8, @bitCast(self.sm83.ie)) & ~@as(u8, 0xE0);
+    return @as(u8, @bitCast(self.sm83.ie));
 }
 
 fn is_writing_to_tima(self: *const GB) bool {

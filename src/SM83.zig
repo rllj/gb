@@ -287,7 +287,7 @@ pub const IRMask = packed struct(u8) {
 
     pub fn write(self: *IRMask, data: u8) void {
         const mask: u8 = 0b00011111;
-        self.* = @bitCast((data & mask) | (self.to_byte() & ~mask));
+        self.* = @bitCast((data & mask) | 0b11100000);
     }
 };
 

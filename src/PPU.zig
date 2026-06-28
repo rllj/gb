@@ -357,6 +357,10 @@ pub fn dot(self: *PPU) Bus {
             if (self.dots_per_frame == 456) {
                 if (self.ly == 143) {
                     self.stat.mode = .vblank;
+                    self.has_ly_matched_wy = false;
+                    self.ly += 1;
+                    self.dots_per_frame += 1;
+                    bus.int_vblank = true;
                 } else {
                     self.stat.mode = .oam_scan;
                     self.ly += 1;
@@ -365,11 +369,6 @@ pub fn dot(self: *PPU) Bus {
             }
         },
         .vblank => {
-            if (self.dots_per_frame == 456) {
-                if (self.ly == 143) bus.int_vblank = true;
-                self.has_ly_matched_wy = false;
-            }
-
             if (self.dots_per_frame % 456 == 0) {
                 self.ly += 1;
             }

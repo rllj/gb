@@ -53,9 +53,9 @@ pub fn main(init: std.process.Init) !void {
 
     var quit = false;
     while (!quit) {
-        gb.tick_tcycle();
+        const is_vblank = gb.tick_tcycle();
 
-        if (gb.ppu.dots_per_frame == 456) {
+        if (is_vblank) {
             _ = fps_capper.delay();
 
             gb.ppu.debug_generate_tilemap(0, tile_data_0);

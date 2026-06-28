@@ -116,12 +116,12 @@ fn run_test_rom_file(
     const start = Io.Clock.now(clock, io);
     var cycles: u64 = 0;
     while (true) {
-        gb.tick_tcycle();
+        const is_vblank = gb.tick_tcycle();
 
         if (is_failure(gb.sm83.registers)) return .Failure;
         if (is_success(gb.sm83.registers)) return .Success;
 
-        if (cycles % 0x400000 == 0) {
+        if (is_vblank) {
             if (start.untilNow(io, clock).toSeconds() >= PER_TEST_TIMEOUT_SECONDS) break;
         }
         cycles += 1;

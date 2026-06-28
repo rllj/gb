@@ -387,7 +387,9 @@ pub fn dot(self: *PPU) Bus {
     const stat_int: u1 = @intFromBool((self.stat.ly_lyc_eq and self.stat.lyc_stat_int) or
         (self.stat.mode == .hblank and self.stat.mode_0_stat_int) or
         (self.stat.mode == .vblank and self.stat.mode_1_stat_int) or
-        (self.stat.mode == .oam_scan and self.stat.mode_2_stat_int));
+        // According to https://github.com/Gekkio/mooneye-test-suite/blob/main/acceptance/ppu/vblank_stat_intr-GS.s
+        // the mode 2 STAT interrupt is also triggered when LY == 144.
+        ((self.stat.mode == .oam_scan or self.ly == 144) and self.stat.mode_2_stat_int));
 
     if (stat_int == 1 and self.stat_line == 0) {
         bus.int_status = true;

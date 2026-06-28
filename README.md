@@ -11,8 +11,8 @@ Currently passes the following of [Blargg's test roms](https://github.com/retrio
 Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite):
 
 **Results:**
- - Successes: 49
- - Failures: 45
+ - Successes: 58
+ - Failures: 36
 
 | Test Rom | Result |
 |----------|--------|
@@ -33,7 +33,7 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | call_timing.gb | ✅ |
 | call_timing2.gb | ✅ |
 | daa.gb | ✅ |
-| di_timing-GS.gb | ❌ |
+| di_timing-GS.gb | ✅ |
 | div_timing.gb | ✅ |
 | div_write.gb | ✅ |
 | ei_sequence.gb | ❌ |
@@ -41,11 +41,11 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | halt_ime0_ei.gb | ✅ |
 | halt_ime0_nointr_timing.gb | ✅ |
 | halt_ime1_timing.gb | ✅ |
-| halt_ime1_timing2-GS.gb | ❌ |
+| halt_ime1_timing2-GS.gb | ✅ |
 | hblank_ly_scx_timing-GS.gb | ❌ |
 | ie_push.gb | ❌ |
 | if_ie_registers.gb | ✅ |
-| intr_1_2_timing-GS.gb | ❌ |
+| intr_1_2_timing-GS.gb | ✅ |
 | intr_2_0_timing.gb | ❌ |
 | intr_2_mode0_timing.gb | ❌ |
 | intr_2_mode0_timing_sprites.gb | ❌ |
@@ -68,7 +68,7 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | ram_256kb.gb | ✅ |
 | ram_64kb.gb | ✅ |
 | rapid_di_ei.gb | ❌ |
-| rapid_toggle.gb | ❌ |
+| rapid_toggle.gb | ✅ |
 | reg_f.gb | ✅ |
 | reg_read.gb | ✅ |
 | ret_cc_timing.gb | ✅ |
@@ -88,18 +88,18 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 | stat_irq_blocking.gb | ✅ |
 | stat_lyc_onoff.gb | ❌ |
 | tim00.gb | ✅ |
-| tim00_div_trigger.gb | ❌ |
+| tim00_div_trigger.gb | ✅ |
 | tim01.gb | ✅ |
-| tim01_div_trigger.gb | ❌ |
+| tim01_div_trigger.gb | ✅ |
 | tim10.gb | ✅ |
-| tim10_div_trigger.gb | ❌ |
+| tim10_div_trigger.gb | ✅ |
 | tim11.gb | ✅ |
-| tim11_div_trigger.gb | ❌ |
+| tim11_div_trigger.gb | ✅ |
 | tima_reload.gb | ✅ |
 | tima_write_reloading.gb | ❌ |
 | tma_write_reloading.gb | ❌ |
 | unused_hwio-GS.gb | ❌ |
-|
+| vblank_stat_intr-GS.gb | ✅ |
 
 ----
 

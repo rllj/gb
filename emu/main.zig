@@ -53,7 +53,7 @@ pub fn main(init: std.process.Init) !void {
 
     var quit = false;
     while (!quit) {
-        const is_vblank = gb.tick_tcycle();
+        const is_vblank = gb.tick_tcycle().frame_ready;
 
         if (is_vblank) {
             _ = fps_capper.delay();

@@ -21,6 +21,7 @@ ppu: PPU,
 bus: Bus,
 timer: Timer,
 serial: Serial,
+apu: APU = .{},
 joyp: Joypad = @bitCast(@as(u8, 0xCF)),
 memory: []u8,
 
@@ -64,11 +65,16 @@ const Buttons = struct {
     b: bool = false,
 };
 
-const GBReturn = struct {
+pub const Sample = APU.Sample;
+pub const SAMPLE_RATE = APU.SAMPLE_RATE;
+
+pub const GBReturn = struct {
     /// Is true for one t-cycle when the PPU enteres vblank, thus signaling
     /// that the current frame is ready to be rendered.
     frame_ready: bool,
-    serial_out: ?u8,
+    /// Non-null on the t-cycles where a downsampled audio sample is due,
+    /// i.e. SAMPLE_RATE times per emulated second.
+    audio_sample: ?Sample,
 };
 
 pub fn init(allocator: Allocator, cartridge: Cartridge) !GB {
@@ -98,7 +104,7 @@ pub fn deinit(self: *GB, allocator: Allocator) void {
     allocator.free(self.memory);
 }
 
-pub fn tick_tcycle(self: *GB) bool {
+pub fn tick_tcycle(self: *GB) GBReturn {
     const prev_timer = self.timer;
     const ppu_bus = self.ppu.dot();
     self.handle_ppu_bus(ppu_bus);
@@ -108,8 +114,10 @@ pub fn tick_tcycle(self: *GB) bool {
     const timer_bus = self.timer.tick(self.is_writing_to_tima(), prev_timer);
     self.handle_timer_bus(timer_bus);
 
+    const audio_sample = self.apu.tick();
+
     self.cycles +%= 1;
-    return ppu_bus.int_vblank;
+    return .{ .frame_ready = ppu_bus.int_vblank, .audio_sample = audio_sample };
 }
 
 fn handle_cpu_bus(self: *GB, bus: *SM83.Bus) void {
@@ -133,7 +141,7 @@ fn handle_timer_bus(self: *GB, bus: Timer.Bus) void {
     if (bus.overflow == true) {
         self.sm83.@"if".timer = 1;
     }
-    if (bus.apu_event == true) {}
+    if (bus.apu_event) self.apu.tick_frame_sequencer();
     if (bus.serial_event and self.serial.tick()) {
         self.sm83.@"if".serial = 1;
     }
@@ -198,6 +206,7 @@ fn write_io(self: *GB, addr: u16, data: u8) void {
     if (addr == SERIAL_TRANSFER) {
         std.debug.print("{c}", .{data});
     }
+    if (self.apu.write(addr, data)) return;
     switch (addr) {
         Timer.SYSCLK_LO => {},
         Timer.DIV => {
@@ -293,6 +302,7 @@ fn read_oam(self: *GB, addr: u16) u8 {
 }
 
 fn read_io(self: *GB, addr: u16) u8 {
+    if (self.apu.read(addr)) |value| return value;
     return switch (addr) {
         Timer.SYSCLK_LO => 0xFF,
         Timer.DIV => self.timer.div,

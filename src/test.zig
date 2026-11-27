@@ -116,7 +116,7 @@ fn run_test_rom_file(
     const start = Io.Clock.now(clock, io);
     var cycles: u64 = 0;
     while (true) {
-        const is_vblank = gb.tick_tcycle();
+        const is_vblank = gb.tick_tcycle().frame_ready;
 
         if (is_failure(gb.sm83.registers)) return .Failure;
         if (is_success(gb.sm83.registers)) return .Success;

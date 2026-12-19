@@ -19,7 +19,7 @@ Context for picking this project up in a new chat.
 - Keep the owner in the loop on architecture (API shape), but decide low-level structure yourself.
 
 ## How to build and test (no `zig build` needed)
-- Zig 0.16 (available from PyPI as the `ziglang` wheel if ziglang.org is unreachable).
+- Zig 0.17.1 (available from PyPI as the `ziglang` wheel if ziglang.org is unreachable).
 - Test ROMs: https://github.com/retrio/gb-test-roms
 - `zig build-exe -OReleaseFast --dep GB -Mroot=tools/blargg.zig -MGB=src/root.zig`
   then `./blargg <rom.gb> <max_seconds>`

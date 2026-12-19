@@ -69,7 +69,7 @@ layer: Layer = .background,
 is_fetching_obj: bool = false,
 
 // TODO The PPU shouldn't own the display, of course
-display: [160 * 144]u32 = .{0x00} ** (160 * 144),
+display: [160 * 144]u32 = @splat(0x00),
 
 const PixelRow = [8]u2;
 
@@ -113,7 +113,7 @@ pub fn Fifo(T: type) type {
 const Fetcher = struct {
     state: FetchState = .fetch_tile,
     wait: bool = false,
-    buffer: [8]u2 = .{0} ** 8,
+    buffer: [8]u2 = @splat(0),
     curr_tile: u8 = 0,
     curr_sprite: ObjectAttributes = .{},
     tile_x: u8 = 0xFF,

@@ -134,7 +134,7 @@ const Operand = struct {
 const InstInfo = struct {
     mnemonic: Mnemonic,
     bytes: u8,
-    operands: Operands = .{null} ** 3,
+    operands: Operands = @splat(null),
 };
 
 // TODO better error handling

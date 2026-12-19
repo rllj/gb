@@ -7,7 +7,7 @@
             .hash = "sdl3-0.2.0-NmT1Q0mFJwBi9kZmArzh2rfJ_mFshydV0zPGULVlpACc",
         },
     },
-    .minimum_zig_version = "0.15.2",
+    .minimum_zig_version = "0.17.1",
     .paths = .{""},
     .fingerprint = 0xc8d9efeb021f20df,
 }

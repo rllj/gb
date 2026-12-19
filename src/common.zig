@@ -35,15 +35,17 @@ pub fn build_bitstring(comptime T: type, substrings: anytype) T {
     };
 
     const ArgsType = @TypeOf(substrings);
-    const fields_info = switch (@typeInfo(ArgsType)) {
-        .@"struct" => |s| s.fields,
+    const args_info = switch (@typeInfo(ArgsType)) {
+        .@"struct" => |s| s,
         else => @compileError("expected tuple or struct argument, found " ++ @typeName(ArgsType)),
     };
+    const field_names = args_info.field_names;
+    const field_types = args_info.field_types;
 
     comptime {
         var bits = 0;
-        for (fields_info) |field| {
-            bits += switch (@typeInfo(field.type)) {
+        for (field_types) |field_type| {
+            bits += switch (@typeInfo(field_type)) {
                 .int => |info| if (info.signedness == .unsigned) info.bits else @compileError("all arguments must be unsigned integers"),
                 else => @compileError("all arguments must be unsigned integers"),
             };
@@ -57,18 +59,18 @@ pub fn build_bitstring(comptime T: type, substrings: anytype) T {
     }
 
     const Packed = comptime blk: {
-        var names: [fields_info.len][]const u8 = undefined;
-        var types: [fields_info.len]type = undefined;
-        for (fields_info, 0..) |field, i| {
-            names[fields_info.len - 1 - i] = field.name;
-            types[fields_info.len - 1 - i] = field.type;
+        var names: [field_names.len][]const u8 = undefined;
+        var types: [field_names.len]type = undefined;
+        for (field_names, field_types, 0..) |name, field_type, i| {
+            names[field_names.len - 1 - i] = name;
+            types[field_names.len - 1 - i] = field_type;
         }
-        break :blk @Struct(.@"packed", T, &names, &types, &@splat(std.builtin.Type.StructField.Attributes{}));
+        break :blk @Struct(.@"packed", T, &names, &types, &@splat(.{}));
     };
 
     var result: Packed = undefined;
-    inline for (@typeInfo(Packed).@"struct".fields) |field| {
-        @field(result, field.name) = @field(substrings, field.name);
+    inline for (@typeInfo(Packed).@"struct".field_names) |name| {
+        @field(result, name) = @field(substrings, name);
     }
 
     return @bitCast(result);

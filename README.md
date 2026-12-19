@@ -103,7 +103,7 @@ Additionally I'm running some of Gekkio's tests from their [mooneye-test-suite](
 
 ----
 
-Uses Zig 0.16.
+Uses Zig 0.17.1.
 
 The repo is currently licenced under AGPLv3, but I'll change the licence once
 the library is close enough to complete. 

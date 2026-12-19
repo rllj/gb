@@ -39,7 +39,7 @@ pub fn build(b: *std.Build) !void {
     install_emu_step.dependOn(&install_emu.step);
 
     const run_emu = b.addRunArtifact(emu);
-    run_emu.addArgs(b.args orelse &.{});
+    run_emu.addPassthruArgs();
     const run_step = b.step("run-emu", "Run the emulator");
     run_step.dependOn(&run_emu.step);
 

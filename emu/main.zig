@@ -10,13 +10,19 @@ const Cartridge = GB.Cartridge;
 const SCREEN_WIDTH = 640;
 const SCREEN_HEIGHT = 576;
 
+/// How many stereo samples we collect before handing them to SDL: 1/60 s worth.
+const AUDIO_CHUNK = GB.SAMPLE_RATE / 60;
+/// How much audio we let SDL hold before we stop emulating and wait (~50 ms).
+/// Bigger is safer against crackles, smaller means less delay.
+const AUDIO_MAX_QUEUED = 3 * AUDIO_CHUNK;
+
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const io = init.io;
 
     defer sdl3.shutdown();
 
-    const init_flags = sdl3.InitFlags{ .video = true };
+    const init_flags = sdl3.InitFlags{ .video = true, .audio = true };
     try sdl3.init(init_flags);
     defer sdl3.quit(init_flags);
 
@@ -42,22 +48,51 @@ pub fn main(init: std.process.Init) !void {
             .limited(64 * 1024 * 1024),
         )
     else
-        @embedFile("roms/zelda.gb");
+        @embedFile("roms/pokemon-red.gb");
 
     var cartridge: Cartridge = try .init(rom, arena);
     defer cartridge.deinit(arena);
 
     var gb: GB = try .init(arena, cartridge);
 
-    var fps_capper = sdl3.extras.FramerateCapper(f32){ .mode = .{ .limited = 60 } };
+    // The library already gives us finished 48 kHz stereo i16 samples, so we
+    // ask SDL for a stream in exactly that format and it does the rest
+    // (converting to whatever the sound card wants, if needed).
+    const audio_stream = try sdl3.audio.Device.default_playback.openStream(.{
+        .format = .signed_16_bit,
+        .num_channels = 2,
+        .sample_rate = GB.SAMPLE_RATE,
+    }, void, null, null);
+    defer audio_stream.deinit();
+    try audio_stream.resumeDevice();
+
+    // Interleaved left, right, left, right, ... which is the layout SDL expects.
+    var audio_buf: [AUDIO_CHUNK * 2]i16 = undefined;
+    var audio_len: usize = 0; // In stereo samples, not i16s.
 
     var quit = false;
     while (!quit) {
-        const is_vblank = gb.tick_tcycle().frame_ready;
+        const out = gb.tick_tcycle();
 
-        if (is_vblank) {
-            _ = fps_capper.delay();
+        if (out.audio_sample) |sample| {
+            audio_buf[audio_len * 2] = sample.left;
+            audio_buf[audio_len * 2 + 1] = sample.right;
+            audio_len += 1;
 
+            if (audio_len == AUDIO_CHUNK) {
+                try audio_stream.putData(std.mem.sliceAsBytes(&audio_buf));
+                audio_len = 0;
+
+                // Audio sets the speed: the sound card plays exactly
+                // SAMPLE_RATE samples per second, so if we wait whenever SDL
+                // has enough queued, the emulator runs at real Game Boy speed.
+                const max_bytes = AUDIO_MAX_QUEUED * 4; // 2 channels * 2 bytes
+                while (try audio_stream.getQueued() > max_bytes)
+                    sdl3.timer.delayMilliseconds(1);
+            }
+        }
+
+        if (out.frame_ready) {
             gb.ppu.debug_generate_tilemap(0, tile_data_0);
             try tile_view_0.render(tile_data_0);
 

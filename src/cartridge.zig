@@ -10,6 +10,7 @@ const RAM_BANK_SIZE = 0x2000;
 pub const Cartridge = union(enum) {
     no_mbc: NoMBC,
     mbc1: MBC1,
+    mbc3: MBC3,
 
     pub fn init(game: []const u8, allocator: Allocator) !Cartridge {
         const header: *const Header = @ptrCast(@alignCast(game[0x100..0x150]));
@@ -32,6 +33,16 @@ pub const Cartridge = union(enum) {
         return switch (header.cart_type) {
             .ROM_ONLY => .{ .no_mbc = .{ .cart_mem = cart_mem } },
             .MBC1, .@"MBC1+RAM", .@"MBC1+RAM+BATTERY" => .{ .mbc1 = .{
+                .cart_mem = cart_mem,
+                .num_rom_banks = @as(u9, 2) << @truncate(header.rom_size),
+                .num_ram_banks = num_ram_banks,
+            } },
+            .@"MBC3+TIMER+BATTERY",
+            .@"MBC3+TIMER+RAM+BATTERY 12",
+            .MBC3,
+            .@"MBC3+RAM 12",
+            .@"MBC3+RAM+BATTERY 12",
+            => .{ .mbc3 = .{
                 .cart_mem = cart_mem,
                 .num_rom_banks = @as(u9, 2) << @truncate(header.rom_size),
                 .num_ram_banks = num_ram_banks,
@@ -138,6 +149,76 @@ pub const MBC1 = struct {
             self.bank_upper_mode * self.bank_upper,
             addr_low13,
         });
+    }
+};
+
+/// MBC3 with a stubbed real-time clock: the five RTC registers can be selected,
+/// written and read back, but they never tick and latching does nothing.
+pub const MBC3 = struct {
+    cart_mem: []u8,
+
+    num_rom_banks: u9,
+    num_ram_banks: u5,
+
+    /// Enables both RAM and the RTC registers.
+    ram_enable: bool = false,
+    rom_bank: u7 = 1,
+    /// 0x00-0x03 selects a RAM bank, 0x08-0x0C selects an RTC register.
+    ram_bank_or_rtc: u8 = 0,
+    /// Seconds, minutes, hours, day low, day high. Stub: never ticks.
+    rtc: [5]u8 = @splat(0),
+
+    pub fn read(self: *MBC3, addr: u16) u8 {
+        const rom_size_bytes = ROM_BANK_SIZE * @as(u26, self.num_rom_banks);
+        return switch (addr) {
+            0x0000...0x3FFF => self.cart_mem[addr],
+            0x4000...0x7FFF => self.cart_mem[self.rom_addr(addr) % rom_size_bytes],
+            0xA000...0xBFFF => {
+                if (!self.ram_enable) return 0xFF;
+                return switch (self.ram_bank_or_rtc) {
+                    0x00...0x03 => if (self.ram_index(addr)) |i| self.cart_mem[i] else 0xFF,
+                    0x08...0x0C => self.rtc[self.ram_bank_or_rtc - 0x08],
+                    else => 0xFF,
+                };
+            },
+            else => unreachable,
+        };
+    }
+
+    pub fn write(self: *MBC3, addr: u16, data: u8) void {
+        switch (addr) {
+            0x0000...0x1FFF => self.ram_enable = (data & 0xF) == 0xA,
+            0x2000...0x3FFF => {
+                const trunc: u7 = @truncate(data);
+                self.rom_bank = @max(1, trunc);
+            },
+            0x4000...0x5FFF => self.ram_bank_or_rtc = data,
+            0x6000...0x7FFF => {}, // Latch clock data. Stub: nothing to latch.
+            0xA000...0xBFFF => if (self.ram_enable) switch (self.ram_bank_or_rtc) {
+                0x00...0x03 => if (self.ram_index(addr)) |i| {
+                    self.cart_mem[i] = data;
+                },
+                0x08...0x0C => self.rtc[self.ram_bank_or_rtc - 0x08] = data,
+                else => {},
+            },
+            else => unreachable,
+        }
+    }
+
+    fn rom_addr(self: *MBC3, addr: u16) u21 {
+        const addr_low14: u14 = @truncate(addr);
+        return build_bitstring(u21, .{ self.rom_bank, addr_low14 });
+    }
+
+    /// Index into `cart_mem` for a RAM access, or null if the cart has no RAM.
+    fn ram_index(self: *MBC3, addr: u16) ?u26 {
+        if (self.num_ram_banks == 0) return null;
+        const ram_start = @as(u26, self.num_rom_banks) * ROM_BANK_SIZE;
+        const ram_size_bytes = RAM_BANK_SIZE * @as(u26, self.num_ram_banks);
+        const addr_low13: u13 = @truncate(addr);
+        const bank: u2 = @truncate(self.ram_bank_or_rtc);
+        const offset = build_bitstring(u15, .{ bank, addr_low13 });
+        return ram_start + offset % ram_size_bytes;
     }
 };
 

@@ -1,0 +1,96 @@
+.{
+    .name = .sdl3,
+    .version = "0.2.7",
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .dear_imgui = .{
+            .url = "git+https://codeberg.org/Gota7/dear_imgui_zig#4de78d3761686c546327bb801d8c0ce87a6e0eb0",
+            .hash = "dear_imgui-1.1.0+1.92.5-docking-patched-vUBA9WclAgGdQj2B5zGTc3DNUbJxcoOiGzfQWbPzKOv9",
+            .lazy = true,
+        },
+        .dxc = .{
+            .url = "git+https://github.com/Gota7/dxc-build?ref=zig-sdl3-master#98de581456b52e93ab60568d876f7d6d64a684e0",
+            .hash = "dxc-1.8.2505-siU2n4PyFQKP7dR5KfZx7sPeP-Uh-yMaAzWTVy-4k8Mc",
+            .lazy = true,
+        },
+        .freetype = .{
+            .url = "git+https://github.com/Gota7/freetype#fa095bf3a662dc4ebdced7b3117c943c3c5cc35d",
+            .hash = "freetype-2.14.3-C3-WddpYLAHq82tGN-XkVPw4D1Qq0tBAe8ptwmYRl-iQ",
+            .lazy = true,
+        },
+        .harfbuzz = .{
+            .url = "git+https://github.com/Gota7/harfbuzz#5cace0a0d9dc8770944169968991c5038739bd86",
+            .hash = "harfbuzz-14.4.0-Ip1VAhwQAAC3ANSKmWytB8HMFSOi0DV1Q_NHNbCt-PbI",
+            .lazy = true,
+        },
+        .sdl = .{
+            .url = "git+https://github.com/castholm/SDL?ref=v0.6.2+3.4.22#90c9a9dcfa4fb086d5d0f671dfc71d9bf2650352",
+            .hash = "sdl-0.6.2+3.4.22-SDL--knSqQHM1d7ZCdXNMmiDwu60a6WPrVQsdOg7CStx",
+            .lazy = true,
+        },
+        .sdl_image = .{
+            .url = "git+https://github.com/libsdl-org/SDL_image?ref=release-3.4.x#e22237ac5b4f4faf9d08cee91680523eb3cc5add",
+            .hash = "N-V-__8AAFtbtAFxplDQqF4Dc7XIp0foUA_F6BhJYqAG6WCe",
+            .lazy = true,
+        },
+        .sdl_mixer = .{
+            .url = "git+https://github.com/libsdl-org/SDL_mixer?ref=release-3.2.4#72a81869b45e249e8e67102db4e98dd2441f05a1",
+            .hash = "N-V-__8AADpm6wBISpVEXBiXyYZNjm0JDAI2qa8lydmFKm4W",
+            .lazy = true,
+        },
+        .sdl_net = .{
+            .url = "git+https://github.com/libsdl-org/SDL_net?ref=release-3.2.0#1a84a2a6b9663572f77e2eb5348d42845bac0053",
+            .hash = "N-V-__8AAC70ewBFR7hJ-WuPPuKSgZg36lEpcTIx9oIhuJbL",
+            .lazy = true,
+        },
+        .sdl_shadercross = .{
+            .url = "git+https://github.com/libsdl-org/SDL_shadercross#392d12afc1ef084c5cd656307180027399b7a54e",
+            .hash = "N-V-__8AAH9GBgCySY9rt5VJj3A-OGl0Z05BPZ9PgS5Pt1zm",
+            .lazy = true,
+        },
+        .sdl_ttf = .{
+            .url = "git+https://github.com/libsdl-org/SDL_ttf?ref=release-3.2.x#5e772fcabef19feb8e4536832217711441f49c52",
+            .hash = "N-V-__8AAC-EgQAUd7zAwHl0OqUBDxz3TRK_QB6Awln3PMLd",
+            .lazy = true,
+        },
+        .shadercross_binaries = .{
+            .url = "git+https://github.com/Gota7/shadercross-binaries#7686e8cf28905a92422771baab34cec21dcfb810",
+            .hash = "N-V-__8AABADIQlJEqQukucdc-7vlpoIfej-Uihpms4_Oita",
+            .lazy = true,
+        },
+        .spirv_cross = .{
+            .url = "git+https://github.com/Gota7/spirv_cross-zig#e5dd9ed763941025bdcd795edec2f3439c6dc10c",
+            .hash = "spirv_cross-0.0.0-bzNVZJMYAAADFRYb_kxQsS41w0MKtOqKmmq1nN-s90Y6",
+            .lazy = true,
+        },
+        .spirv_headers = .{
+            .url = "git+https://github.com/KhronosGroup/SPIRV-Headers#1bfd27101e4578d0284061bdf8f09fb4755c7c2d",
+            .hash = "N-V-__8AADq1MQCCoUh-qOkYXGvqKFClPzdiedYrsGFYzTV9",
+            .lazy = true,
+        },
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c?ref=2.0.0#0da7a16c3235b935b82421646076e0657cda21f6",
+            .hash = "translate_c-2.0.0-Q_BUWltOBwA0229IE8wwSxxGzOxyRso3hvcb1nN8oJX_",
+        },
+        .zclay = .{
+            .url = "git+https://github.com/johan0A/clay-zig-bindings#91514802a0344c6160920f07cc776c97f337a7c7",
+            .hash = "zclay-0.2.2-Ej1rkBz-AABWAwI9WAfund-LNyi3CN9WjIwW3bKd7Ola",
+            .lazy = true,
+        },
+    },
+    .paths = .{
+        "build",
+        "data",
+        "examples",
+        "gpu_examples",
+        "src",
+        "templates",
+        "build.zig",
+        "build.zig.zon",
+        "flake.lock",
+        "flake.nix",
+        "LICENSE",
+        "README.md",
+    },
+    .fingerprint = 0x6188f62f43f56436,
+}
